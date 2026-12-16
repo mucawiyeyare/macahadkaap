@@ -1,0 +1,76 @@
+import mongoose from 'mongoose';
+
+const teacherAssignmentSchema = new mongoose.Schema(
+  {
+    class: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Class',
+      required: true,
+    },
+    subject: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Subject',
+      required: true,
+    },
+    academicYear: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'AcademicYear',
+      required: true,
+    },
+  },
+  { _id: true }
+);
+
+const teacherSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      unique: true,
+    },
+    employeeId: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    gender: {
+      type: String,
+      enum: ['male', 'female'],
+      default: 'male',
+    },
+    qualification: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    specialization: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    monthlySalary: { type: Number, default: 0, min: 0 },
+    hireDate: {
+      type: Date,
+      default: Date.now,
+    },
+    address: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    assignments: [teacherAssignmentSchema],
+    status: {
+      type: String,
+      enum: ['active', 'on_leave', 'inactive'],
+      default: 'active',
+    },
+  },
+  { timestamps: true }
+);
+
+teacherSchema.index({ 'assignments.class': 1, 'assignments.subject': 1 });
+
+const Teacher = mongoose.model('Teacher', teacherSchema);
+export default Teacher;
