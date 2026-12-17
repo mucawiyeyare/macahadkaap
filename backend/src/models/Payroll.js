@@ -19,6 +19,7 @@ const schema = new mongoose.Schema(
     netSalary: { type: Number, required: true, min: 0 },
     status: { type: String, enum: ['paid', 'pending'], default: 'paid' },
     paidDate: { type: Date, default: null },
+    notes: { type: String, default: '', trim: true },
     recordedBy: ref('User'),
   },
   { timestamps: true }

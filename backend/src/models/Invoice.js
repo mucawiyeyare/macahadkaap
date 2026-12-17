@@ -13,7 +13,9 @@ const schema = new mongoose.Schema(
     instituteId: { type: String, default: INSTITUTE_ID, index: true },
     studentId: ref('Student', true),
     invoiceNumber: { type: String, required: true, unique: true },
-    month: { type: String, required: true, match: /^\d{4}-\d{2}$/ },
+    title: { type: String, default: '', trim: true },
+    monthOrTerm: { type: String, default: '', trim: true },
+    month: { type: String, default: '', trim: true },
     items: [
       {
         _id: false,
@@ -21,6 +23,8 @@ const schema = new mongoose.Schema(
         amount: { type: Number, required: true, min: 0 },
       },
     ],
+    baseAmount: { type: Number, default: 0, min: 0 },
+    discountAmount: { type: Number, default: 0, min: 0 },
     totalAmount: { type: Number, required: true, min: 0 },
     paidAmount: { type: Number, default: 0, min: 0 },
     balance: { type: Number, required: true, min: 0 },
@@ -34,6 +38,7 @@ const schema = new mongoose.Schema(
 );
 
 schema.index({ studentId: 1, month: 1 });
+schema.index({ studentId: 1, monthOrTerm: 1 });
 schema.index({ legacyId: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model('Invoice', schema);

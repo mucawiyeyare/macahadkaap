@@ -35,6 +35,11 @@ const teacherSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
+    title: {
+      type: String,
+      default: 'Ustaad',
+      trim: true,
+    },
     gender: {
       type: String,
       enum: ['male', 'female'],
@@ -43,12 +48,12 @@ const teacherSchema = new mongoose.Schema(
     qualification: {
       type: String,
       trim: true,
-      default: '',
+      default: 'Ijaazah & Sharia Degree',
     },
     specialization: {
       type: String,
       trim: true,
-      default: '',
+      default: 'Fiqh & Sharia',
     },
     monthlySalary: { type: Number, default: 0, min: 0 },
     hireDate: {
@@ -60,6 +65,18 @@ const teacherSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    assignedClassIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Class',
+      },
+    ],
+    assignedSubjectIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Subject',
+      },
+    ],
     assignments: [teacherAssignmentSchema],
     status: {
       type: String,

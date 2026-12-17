@@ -2,6 +2,7 @@ import ClassSubject from '../models/ClassSubject.js';
 import Subject from '../models/Subject.js';
 import Examination from '../models/Examination.js';
 import { EXAM_TYPE_LABELS } from '../constants/examTypes.js';
+import { billExamFeeForClass } from './financeService.js';
 
 /**
  * Subjects taught in a Mustawa during an academic year.
@@ -61,11 +62,18 @@ export const createExamsForClass = async ({
     }
   }
 
+  let examFeeBilled = 0;
+  if (created.length > 0) {
+    const billing = await billExamFeeForClass({ classId: cls._id, type, dueDate: examDate });
+    examFeeBilled = billing.billedCount;
+  }
+
   return {
     classId: cls._id,
     className: cls.name,
     subjectCount: subjects.length,
     createdCount: created.length,
     skippedSubjects: skipped,
+    examFeeBilled,
   };
 };

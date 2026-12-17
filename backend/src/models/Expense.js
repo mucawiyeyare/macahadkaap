@@ -12,9 +12,10 @@ const schema = new mongoose.Schema(
   {
     instituteId: { type: String, default: INSTITUTE_ID, index: true },
     title: { type: String, required: true, trim: true },
-    category: { type: String, enum: EXPENSE_CATEGORIES, default: 'Guud' },
+    category: { type: String, enum: EXPENSE_CATEGORIES, default: 'Utilities' },
     amount: { type: Number, required: true, min: 0.01 },
     date: { type: Date, default: Date.now },
+    paidTo: { type: String, default: '', trim: true },
     notes: { type: String, default: '', trim: true },
     recordedBy: ref('User'),
   },

@@ -11,6 +11,7 @@ import { asyncHandler, validateRequest } from '../middleware/errorHandler.js';
 import ClassSubject from '../models/ClassSubject.js';
 import ClassModel from '../models/Class.js';
 import { createExamsForClass } from '../services/examService.js';
+import { billExamFeeForClass } from '../services/financeService.js';
 import { EXAM_TYPES, EXAM_TYPE_LABELS, defaultMaxMarksFor } from '../constants/examTypes.js';
 import { executeClassPromotion } from '../services/promotionService.js';
 
@@ -50,12 +51,15 @@ router.get(
     if (status && status !== 'all') filter.status = status;
 
     if (req.user.role === 'teacher' && req.teacher) {
-      const pairs = req.teacher.assignments.map((a) => ({
+      const orClauses = (req.teacher.assignments || []).map((a) => ({
         class: a.class?._id || a.class,
         subject: a.subject?._id || a.subject,
       }));
-      if (pairs.length === 0) return res.json([]);
-      filter.$or = pairs;
+      for (const c of req.teacher.assignedClassIds || []) {
+        if (c) orClauses.push({ class: c._id || c });
+      }
+      if (orClauses.length === 0) return res.json([]);
+      filter.$or = orClauses;
     } else if (req.user.role === 'student' && req.student) {
       // Students see exams for their current class OR any class they have results in
       const pastClassIds = await Result.distinct('class', {
@@ -150,6 +154,8 @@ router.post(
       createdBy: req.user._id,
     });
 
+    await billExamFeeForClass({ classId, type, dueDate: examDate });
+
     const populated = await Examination.findById(exam._id)
       .populate('academicYear', 'name')
       .populate('class', 'name code level isFinalClass')
@@ -202,6 +208,7 @@ router.post(
 
     const createdCount = perClass.reduce((n, c) => n + c.createdCount, 0);
     const skippedCount = perClass.reduce((n, c) => n + c.skippedSubjects.length, 0);
+    const billedCount = perClass.reduce((n, c) => n + (c.examFeeBilled || 0), 0);
     const noSubjects = perClass.filter((c) => c.subjectCount === 0).map((c) => c.className);
     if (createdCount === 0 && skippedCount > 0) {
       return res.status(409).json({
@@ -211,9 +218,11 @@ router.post(
     res.status(201).json({
       message:
         `Created ${createdCount} ${EXAM_TYPE_LABELS[type]} record(s) across ${classes.length} Mustawa(s)` +
+        `${billedCount ? ` • Exam fee billed to ${billedCount} student(s)` : ''}` +
         `${skippedCount ? `; ${skippedCount} already existed and were skipped` : ''}` +
         `${noSubjects.length ? `. No subjects assigned for: ${noSubjects.join(', ')}` : '.'}`,
       createdCount,
+      billedCount,
       skippedCount,
       noSubjects,
       perClass,

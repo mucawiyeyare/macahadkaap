@@ -24,6 +24,7 @@ import {
   EmptyState,
   formatDate,
 } from '../components/UI';
+import StudentProfileView from './StudentProfileView';
 
 const initialForm = {
   fullName: '',
@@ -57,6 +58,30 @@ export default function StudentsPage() {
   const [saving, setSaving] = useState(false);
 
   const [historyModal, setHistoryModal] = useState({ open: false, data: null, loading: false });
+
+  // Full in-page student detail profile
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [profileData, setProfileData] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+
+  const loadStudentProfile = useCallback(async (id) => {
+    if (!id) return;
+    setProfileLoading(true);
+    try {
+      const { data } = await api.get(`/students/${id}/profile`);
+      setProfileData(data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Xogta ardayga lama soo rari karin');
+      setSelectedStudentId(null);
+    } finally {
+      setProfileLoading(false);
+    }
+  }, []);
+
+  const openProfile = (stu) => {
+    setSelectedStudentId(stu._id);
+    loadStudentProfile(stu._id);
+  };
 
   // Selection & delete confirmation modals
   const [selectedIds, setSelectedIds] = useState([]);
@@ -143,7 +168,8 @@ export default function StudentsPage() {
         toast.success('Student registered with unique Student ID');
       }
       setModalOpen(false);
-      fetchData();
+      await fetchData();
+      if (selectedStudentId) await loadStudentProfile(selectedStudentId);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save student');
     } finally {
@@ -253,9 +279,24 @@ export default function StudentsPage() {
 
   return (
     <div>
+      {selectedStudentId ? (
+        <StudentProfileView
+          profile={profileData}
+          loading={profileLoading}
+          onBack={() => {
+            setSelectedStudentId(null);
+            setProfileData(null);
+          }}
+          onEdit={openEdit}
+          onDelete={(stu) => openSingleDelete(stu)}
+          onReportCard={(stu) => navigate(`/report-card/${stu._id}`)}
+          onCertificate={(stu) => navigate(`/certificate/${stu._id}`)}
+        />
+      ) : (
+        <>
       <PageHeader
         title="Student Management"
-        subtitle="Register students with auto-generated IDs, assign classes, and monitor academic progression."
+        subtitle="Riix arday kasta si aad u aragto xogtiisa buuxda (profile, maaliyadda, xaadirinta, iyo imtixaannada)."
         actions={
           <button type="button" onClick={openCreate} className="btn-primary">
             <Plus className="h-4 w-4" /> Register Student
@@ -377,11 +418,12 @@ export default function StudentsPage() {
                   return (
                   <tr
                     key={stu._id}
-                    className={`transition ${
-                      isSelected ? 'bg-rose-50/40' : 'hover:bg-blue-50/30'
+                    onClick={() => openProfile(stu)}
+                    className={`cursor-pointer transition ${
+                      isSelected ? 'bg-rose-50/40' : 'hover:bg-blue-50/40'
                     }`}
                   >
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -418,7 +460,7 @@ export default function StudentsPage() {
                         {stu.status === 'graduated' ? 'Graduate' : stu.status}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1.5">
                         {stu.status === 'graduated' && (
                           <button
@@ -473,6 +515,8 @@ export default function StudentsPage() {
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* Create / Edit Modal */}

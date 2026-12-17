@@ -1,396 +1,716 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Printer, ArrowLeft, FilePlus2 } from 'lucide-react';
+import {
+  CreditCard,
+  Search,
+  ArrowRight,
+  Check,
+  Phone,
+  Users,
+  GraduationCap,
+  Printer,
+  Calendar,
+  AlertCircle,
+  CheckCircle2,
+  Receipt,
+} from 'lucide-react';
 import api from '../../services/api';
-import { PageHeader, Badge, Modal, SearchInput, LoadingSpinner, formatCurrency, formatDate } from '../../components/UI';
-import { METHODS, today, studentName, matchesStudent, errorText, useFinance, Table, FormActions } from './shared';
-import PaymentForm, { monthLabel } from './PaymentForm';
-
-const groupOf = (p) => p.groupNumber || p.receiptNumber;
-const emptyBill = () => ({ classId: '', categoryId: '', month: today().slice(0, 7), dueDate: '' });
+import { LoadingSpinner, formatCurrency, formatDate } from '../../components/UI';
+import {
+  PAYMENT_METHODS,
+  EXAM_PERIODS,
+  today,
+  currentMonthKey,
+  formatMonthLabel,
+  getTwelveMonthOptions,
+  studentName,
+  studentArabicName,
+  studentPhone,
+  matchesStudent,
+  computeStudentDiscount,
+  formatStudentDiscount,
+  calculateStudentPeriodObligation,
+  errorText,
+  useFinance,
+  StudentFeesHeader,
+  ReceiptModal,
+  Table,
+} from './shared';
 
 export default function ReceiptsPage() {
   const { data, loading, reload } = useFinance();
-  const [view, setView] = useState('paid');
-  const [search, setSearch] = useState('');
-  const [method, setMethod] = useState('');
-  const [month, setMonth] = useState('');
-  const [form, setForm] = useState(null); // null, or a preset for PaymentForm
-  const [bill, setBill] = useState(null);
-  const [receipt, setReceipt] = useState(null); // { group, print }
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState('');
+
+  // Payment form state
+  const [feeType, setFeeType] = useState('monthly');
+  const [period, setPeriod] = useState(currentMonthKey());
+  const [discountInput, setDiscountInput] = useState('0');
+  const [paymentDate, setPaymentDate] = useState(today());
+  const [amountPaidNow, setAmountPaidNow] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
+  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Receipt modal state
+  const [activeReceipt, setActiveReceipt] = useState(null);
+
+  const monthOptions = useMemo(() => getTwelveMonthOptions(), []);
+  const students = data?.students || [];
+  const invoices = data?.invoices || [];
+  const payments = data?.payments || [];
+  const feeCategories = data?.feeCategories || data?.categories || [];
+
+  const selectedStudent = useMemo(
+    () => students.find((s) => s._id === selectedStudentId) || null,
+    [students, selectedStudentId]
+  );
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return [];
+    return students.filter((s) => matchesStudent(s, q)).slice(0, 12);
+  }, [students, searchQuery]);
+
+  const studentInvoices = useMemo(
+    () => invoices.filter((inv) => String(inv.studentId?._id || inv.studentId) === String(selectedStudentId)),
+    [invoices, selectedStudentId]
+  );
+
+  const unpaidInvoices = useMemo(
+    () => studentInvoices.filter((inv) => (inv.balance || 0) > 0),
+    [studentInvoices]
+  );
+
+  const totalDebt = useMemo(
+    () => unpaidInvoices.reduce((sum, inv) => sum + (Number(inv.balance) || 0), 0),
+    [unpaidInvoices]
+  );
+
+  const studentPayments = useMemo(
+    () => payments.filter((p) => String(p.studentId?._id || p.studentId) === String(selectedStudentId)),
+    [payments, selectedStudentId]
+  );
+
+  const totalCollectedFromStudent = useMemo(
+    () => studentPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0),
+    [studentPayments]
+  );
+
+  // Check if current month is already paid or has an unpaid invoice
+  const currentMonth = currentMonthKey();
+  const currentMonthObligation = useMemo(() => {
+    if (!selectedStudentId) return { balance: 0 };
+    const baseProbe = calculateStudentPeriodObligation({
+      studentId: selectedStudentId,
+      period: currentMonth,
+      feeType: 'monthly',
+      discountInput: 0,
+      invoices,
+      feeCategories,
+    });
+    const autoDisc = baseProbe.existingInvoice
+      ? baseProbe.existingInvoice.discountAmount || 0
+      : computeStudentDiscount(selectedStudent, baseProbe.standardFee);
+    return calculateStudentPeriodObligation({
+      studentId: selectedStudentId,
+      period: currentMonth,
+      feeType: 'monthly',
+      discountInput: autoDisc,
+      invoices,
+      feeCategories,
+    });
+  }, [selectedStudentId, selectedStudent, currentMonth, invoices, feeCategories]);
+
+  // Include current month's unpaid balance if it doesn't have an invoice record yet
+  const effectiveOutstanding = useMemo(() => {
+    const hasCurrentInvoice = unpaidInvoices.some(
+      (inv) => String(inv.monthOrTerm || inv.month) === currentMonth
+    );
+    const extraCurrent = !hasCurrentInvoice && currentMonthObligation.balance > 0 ? currentMonthObligation.balance : 0;
+    const count = unpaidInvoices.length + (extraCurrent > 0 ? 1 : 0);
+    return { total: totalDebt + extraCurrent, count };
+  }, [totalDebt, unpaidInvoices, currentMonth, currentMonthObligation.balance]);
+  // Live obligation calculation
+  const obligation = useMemo(() => {
+    if (!selectedStudentId) {
+      return {
+        existingInvoice: null,
+        standardFee: 0,
+        discount: 0,
+        amountDue: 0,
+        amountPaidSoFar: 0,
+        balance: 0,
+        status: 'unpaid',
+      };
+    }
+    return calculateStudentPeriodObligation({
+      studentId: selectedStudentId,
+      period,
+      feeType,
+      discountInput: Number(discountInput) || 0,
+      invoices,
+      feeCategories,
+    });
+  }, [selectedStudentId, period, feeType, discountInput, invoices, feeCategories]);
+
+  // Auto-sync discount: existing invoice discount OR student's saved standing discount
+  useEffect(() => {
+    if (!selectedStudent) return;
+    if (obligation.existingInvoice) {
+      setDiscountInput(String(obligation.existingInvoice.discountAmount || 0));
+    } else {
+      const autoDisc = computeStudentDiscount(selectedStudent, obligation.standardFee);
+      setDiscountInput(String(autoDisc));
+    }
+  }, [selectedStudent?._id, period, feeType, obligation.existingInvoice?._id, obligation.standardFee]);
+
+  // Auto-fill Amount Paid Now whenever remaining balance changes
+  useEffect(() => {
+    if (!selectedStudentId) return;
+    setAmountPaidNow(obligation.balance > 0 ? String(obligation.balance) : '0');
+  }, [selectedStudentId, period, feeType, obligation.balance]);
 
   if (loading) return <LoadingSpinner />;
   if (!data) return null;
-  const { payments, invoices, students, categories, classes } = data;
-  const fees = categories.filter((c) => c.isActive);
 
-  if (receipt) {
-    return (
-      <Receipt
-        lines={payments.filter((p) => groupOf(p) === receipt.group)}
-        autoPrint={receipt.print}
-        onBack={() => setReceipt(null)}
-      />
-    );
-  }
+  const handleSelectStudent = (student) => {
+    setSelectedStudentId(student._id);
+    setSearchQuery('');
+    setDropdownOpen(false);
+    setFeeType('monthly');
+    setPeriod(currentMonthKey());
+    setDiscountInput('0');
+    setNotes('');
+  };
 
-  const q = search.trim().toLowerCase();
-  const matches = (s) => matchesStudent(s, q);
+  const handleClearStudent = () => {
+    setSelectedStudentId('');
+    setSearchQuery('');
+    setDiscountInput('0');
+    setNotes('');
+  };
 
-  const receipts = payments.filter(
-    (p) =>
-      (matches(p.studentId) || groupOf(p).toLowerCase().includes(q) || p.receiptNumber.toLowerCase().includes(q)) &&
-      (!method || p.method === method) &&
-      (!month || p.paymentDate.slice(0, 7) === month)
-  );
+  const handleFeeTypeChange = (nextType) => {
+    setFeeType(nextType);
+    setDiscountInput('0');
+    if (nextType === 'monthly') {
+      setPeriod(currentMonthKey());
+    } else {
+      setPeriod(EXAM_PERIODS[0]);
+    }
+  };
 
-  const pending = invoices
-    .filter((i) => i.balance > 0 && i.studentId && matches(i.studentId) && (!month || i.month === month))
-    .sort((a, b) => a.month.localeCompare(b.month));
-  const isOverdue = (i) => i.dueDate && i.dueDate.slice(0, 10) < today();
+  const handlePickUnpaidInvoice = (inv) => {
+    const invPeriod = inv.monthOrTerm || inv.month;
+    const isExam = EXAM_PERIODS.includes(invPeriod) || /imtixaan|exam/i.test(inv.title || '');
+    setFeeType(isExam ? 'exam' : 'monthly');
+    setPeriod(invPeriod);
+    setDiscountInput(String(inv.discountAmount || 0));
+    window.scrollTo({ top: 180, behavior: 'smooth' });
+  };
 
-  // Students not yet billed this month for any monthly fee do not show as pending.
-  const thisMonth = today().slice(0, 7);
-  const monthlyNames = fees.filter((c) => c.frequency === 'monthly').map((c) => c.name);
-  const unbilled = monthlyNames.length
-    ? students.filter(
-        (s) =>
-          !invoices.some(
-            (i) => i.studentId?._id === s._id && i.month === thisMonth && i.items.some((x) => monthlyNames.includes(x.title))
-          )
-      ).length
-    : 0;
+  const handleDiscountChange = (val) => {
+    if (val === '') {
+      setDiscountInput('');
+      return;
+    }
+    const num = Math.max(0, Number(val));
+    const capped = Math.min(num, obligation.standardFee);
+    setDiscountInput(String(capped));
+  };
 
-  const balances = students
-    .map((s) => {
-      const bills = invoices.filter((i) => i.studentId?._id === s._id && (!month || i.month === month));
-      const sum = (key) => bills.reduce((n, i) => n + i[key], 0);
-      return { s, count: bills.length, total: sum('totalAmount'), paid: sum('paidAmount'), balance: sum('balance') };
-    })
-    .filter((row) => matches(row.s));
-
-  const saveBills = async (e) => {
+  const handleSubmitPayment = async (e) => {
     e.preventDefault();
-    const fee = fees.find((c) => c._id === bill.categoryId);
+    const payVal = Number(amountPaidNow);
+    if (!selectedStudent) return;
+    if (!(payVal > 0)) {
+      toast.error('Fadlan geli lacag ka badan $0');
+      return;
+    }
+    if (payVal > obligation.balance) {
+      toast.error(`Lacagta la bixinayo kama badnaan karto haraaga (${formatCurrency(obligation.balance)})`);
+      return;
+    }
+
     setSaving(true);
     try {
-      const { data: saved } = await api.post('/institute/finance/invoices', {
-        classId: bill.classId,
-        month: bill.month,
-        dueDate: bill.dueDate || undefined,
-        items: [{ title: fee.name, amount: fee.amount }],
+      const title =
+        feeType === 'exam' ? `Fiiga Imtixaanka (${period})` : `Fiiga Bisha (${period})`;
+
+      const { data: result } = await api.post('/institute/finance/direct-payment', {
+        studentId: selectedStudent._id,
+        invoiceId: obligation.existingInvoice?._id || undefined,
+        feeType,
+        title,
+        monthOrTerm: period,
+        baseAmount: obligation.standardFee,
+        amount: payVal,
+        discountAmount: obligation.discount,
+        paymentMethod,
+        paymentDate,
+        notes,
       });
-      toast.success(saved.message);
-      setBill(null);
+
+      toast.success(`Rasiidh ${result.payment.receiptNumber} waa la sameeyay!`);
+      setNotes('');
       await reload();
+      setActiveReceipt(result.payment);
     } catch (err) {
-      toast.error(errorText(err, 'Failed to generate bills'));
+      toast.error(errorText(err, 'Lacag-bixinta lama kaydin karin'));
     } finally {
       setSaving(false);
     }
   };
 
+  const statusBadge =
+    obligation.status === 'paid' ? (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
+        <CheckCircle2 className="h-3.5 w-3.5" /> Paid
+      </span>
+    ) : obligation.status === 'partial' ? (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
+        Partially Paid
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">
+        Unpaid
+      </span>
+    );
+
   return (
     <div>
-      <PageHeader
-        title="Receipts"
-        subtitle="Fee payments and student balances"
-        actions={
-          <>
-            <button type="button" className="btn-secondary" onClick={() => setBill(emptyBill())}>
-              <FilePlus2 className="h-4 w-4" /> Generate Bills
-            </button>
-            <button type="button" className="btn-primary" onClick={() => setForm({})}>
-              <Plus className="h-4 w-4" /> Record Payment / Receipt
-            </button>
-          </>
-        }
-      />
+      <StudentFeesHeader />
 
-      <div className="mb-4 space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {[
-            ['paid', 'Paid Payments'],
-            ['pending', `Pending / Due (${pending.length})`],
-            ['balances', 'Student Balances'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setView(key)}
-              className={`shrink-0 ${view === key ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              {label}
-            </button>
-          ))}
+      {/* Top Student Search Card */}
+      <div className="mb-6 rounded-2xl border border-slate-200/80 border-t-4 border-t-blue-600 bg-white p-5 shadow-sm sm:p-6 no-print">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <CreditCard className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">Lacag Bixin &amp; Rasiid</h2>
+              <p className="text-xs text-slate-500">Geli Student ID ama magaca, eeg biilka, kadib qabso lacagta.</p>
+            </div>
+          </div>
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+            Machadka (Institute)
+          </span>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <SearchInput value={search} onChange={setSearch} placeholder="Search name, ID, phone, guardian..." className="sm:flex-1" />
-          {view === 'paid' && (
-            <select value={method} onChange={(e) => setMethod(e.target.value)} className="input-field sm:w-auto">
-              <option value="">All methods</option>
-              {METHODS.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          )}
-          <input
-            type="month"
-            aria-label="Filter by month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="input-field sm:w-auto"
-          />
-        </div>
-      </div>
 
-      {view === 'pending' && unbilled > 0 && (
-        <p className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          {unbilled} student(s) have no monthly bill for {monthLabel(thisMonth)} yet, so they are not listed. Use Generate
-          Bills to add them.
-        </p>
-      )}
+        {/* Search Input & Live Dropdown */}
+        {!selectedStudent ? (
+          <div className="relative mt-4">
+            <label className="mb-1.5 block text-xs font-bold text-slate-700">Student ID ama Magaca *</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600" />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => setDropdownOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setDropdownOpen(true);
+                }}
+                placeholder="Geli Student ID, Magaca ardayga, ama Taleefanka..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              />
+            </div>
 
-      {view === 'paid' && (
-        <Table
-          columns={['Receipt', 'Student', 'For', 'Method', 'Amount', 'Date', '']}
-          empty="No payments found."
-          rows={receipts.map((p) => (
-            <tr key={p._id} className="hover:bg-slate-50">
-              <td className="px-5 py-3.5 font-mono text-xs">{groupOf(p)}</td>
-              <td className="px-5 py-3.5 font-semibold text-slate-900">{studentName(p.studentId)}</td>
-              <td className="px-5 py-3.5 text-slate-600">
-                {p.invoiceId && `${p.invoiceId.items.map((i) => i.title).join(', ')} · ${monthLabel(p.invoiceId.month)}`}
-              </td>
-              <td className="px-5 py-3.5">
-                <Badge tone="slate">{p.method}</Badge>
-              </td>
-              <td className="px-5 py-3.5 font-bold text-emerald-600">{formatCurrency(p.amount)}</td>
-              <td className="px-5 py-3.5 text-slate-500">{formatDate(p.paymentDate)}</td>
-              <td className="px-5 py-3.5 text-right">
-                <button type="button" className="btn-secondary" onClick={() => setReceipt({ group: groupOf(p) })}>
-                  <Printer className="h-4 w-4" /> Receipt
-                </button>
-              </td>
-            </tr>
-          ))}
-        />
-      )}
-
-      {view === 'pending' && (
-        <Table
-          columns={['Student', 'Phone / Guardian', 'For', 'Due', 'Status', '']}
-          empty="Nothing pending."
-          rows={pending.map((i) => (
-            <tr key={i._id} className="hover:bg-slate-50">
-              <td className="px-5 py-3.5">
-                <p className="font-semibold text-slate-900">{studentName(i.studentId)}</p>
-                <p className="text-xs text-slate-500">{i.studentId.studentId}</p>
-              </td>
-              <td className="px-5 py-3.5 text-xs text-slate-600">
-                <p>{i.studentId.user?.phone || '—'}</p>
-                <p>
-                  {i.studentId.guardianName} {i.studentId.guardianPhone}
-                </p>
-              </td>
-              <td className="px-5 py-3.5 text-slate-600">
-                {i.items.map((x) => x.title).join(', ')} · {monthLabel(i.month)}
-              </td>
-              <td className="px-5 py-3.5 font-bold text-rose-600">{formatCurrency(i.balance)}</td>
-              <td className="px-5 py-3.5">
-                <Badge tone={isOverdue(i) ? 'rose' : 'amber'}>
-                  {isOverdue(i) ? 'Overdue' : i.paidAmount > 0 ? 'Partial' : 'Unpaid'}
-                </Badge>
-              </td>
-              <td className="px-5 py-3.5 text-right">
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => setForm({ studentId: i.studentId._id, invoiceId: i._id })}
-                >
-                  Pay
-                </button>
-              </td>
-            </tr>
-          ))}
-        />
-      )}
-
-      {view === 'balances' && (
-        <Table
-          columns={['Student', 'Mustawa', 'Billed', 'Paid', 'Balance', 'Status']}
-          empty="No students found."
-          rows={balances.map(({ s, count, total, paid, balance }) => (
-            <tr key={s._id}>
-              <td className="px-5 py-3.5 font-semibold text-slate-900">{studentName(s)}</td>
-              <td className="px-5 py-3.5 text-slate-600">{s.currentClass?.name || '—'}</td>
-              <td className="px-5 py-3.5">{formatCurrency(total)}</td>
-              <td className="px-5 py-3.5">{formatCurrency(paid)}</td>
-              <td className="px-5 py-3.5 font-bold">{formatCurrency(balance)}</td>
-              <td className="px-5 py-3.5">
-                {count === 0 ? (
-                  <Badge tone="slate">No bills</Badge>
-                ) : balance <= 0 ? (
-                  <Badge tone="emerald">Paid</Badge>
+            {dropdownOpen && searchQuery.trim().length > 0 && (
+              <div className="absolute left-0 right-0 top-full z-20 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                {filteredStudents.length > 0 ? (
+                  filteredStudents.map((s) => (
+                    <button
+                      key={s._id}
+                      type="button"
+                      onClick={() => handleSelectStudent(s)}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition hover:bg-blue-50/70"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900">{studentName(s)}</span>
+                          {studentArabicName(s) && (
+                            <span className="text-xs text-slate-500">{studentArabicName(s)}</span>
+                          )}
+                          <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-700">
+                            {s.studentId}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-slate-500">
+                          {s.currentClass?.name || 'Mustawa'} • Tel: {studentPhone(s) || '—'} • Waalid: {s.guardianName}{' '}
+                          {s.guardianPhone}
+                        </p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white">
+                        Dooro <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  ))
                 ) : (
-                  <Badge tone={paid > 0 ? 'amber' : 'rose'}>{paid > 0 ? 'Partial' : 'Unpaid'}</Badge>
+                  <p className="px-4 py-6 text-center text-sm text-slate-400">
+                    Arday ku habboon lama helin ("{searchQuery}").
+                  </p>
                 )}
-              </td>
-            </tr>
-          ))}
-        />
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Selected Student Banner */
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-600 text-lg font-extrabold text-white shadow-sm">
+                {studentName(selectedStudent).charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-extrabold text-slate-900">{studentName(selectedStudent)}</h3>
+                  {studentArabicName(selectedStudent) && (
+                    <span className="text-sm text-slate-600">{studentArabicName(selectedStudent)}</span>
+                  )}
+                  <span className="rounded-md bg-white px-2 py-0.5 font-mono text-xs font-bold text-blue-700 ring-1 ring-blue-200">
+                    {selectedStudent.studentId}
+                  </span>
+                  {formatStudentDiscount(selectedStudent) && (
+                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                      Discount: -{formatStudentDiscount(selectedStudent)}
+                      {selectedStudent.discountReason ? ` (${selectedStudent.discountReason})` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <GraduationCap className="h-3.5 w-3.5 text-blue-600" />
+                    {selectedStudent.currentClass?.name || '—'}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Phone className="h-3.5 w-3.5 text-blue-600" />
+                    {studentPhone(selectedStudent) || '—'}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5 text-blue-600" />
+                    Waalid: {selectedStudent.guardianName} ({selectedStudent.guardianPhone})
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearStudent}
+              className="rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-50"
+            >
+              Dooro Arday Kale
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Empty State when no student is selected */}
+      {!selectedStudent ? (
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white px-6 py-16 text-center no-print">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <Search className="h-6 w-6" />
+          </div>
+          <h3 className="mt-4 text-lg font-extrabold text-slate-900">Dooro Arday si aad u bilaawdo</h3>
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
+            Fadlan isticmaal sanduuqa raadinta ee sare si aad u dooratid ardayga adigoo isticmaalaya Magaciisa
+            (Soomaali/Carabi), ID-ga, ama Taleefankiisa.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            {['Magaca Ardayga', 'Aqoonsiga (ID)', 'Taleefanka', 'Magaca Carabiga'].map((label) => (
+              <span
+                key={label}
+                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700"
+              >
+                <Check className="h-3.5 w-3.5" /> {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6 no-print">
+          {/* Payment & Receipt Form Card */}
+          <form
+            onSubmit={handleSubmitPayment}
+            className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card"
+          >
+            {/* Card Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Foomka Lacag-bixinta</h3>
+                <p className="text-xs text-slate-500">Dooro nooca fiiga iyo bisha, kadib qabso lacagta.</p>
+              </div>
+              {effectiveOutstanding.total > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-bold text-rose-700">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  Haraaga Guud: {formatCurrency(effectiveOutstanding.total)} ({effectiveOutstanding.count} bil)
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Ma jiro haraa lagu leeyahay
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-6 p-6">
+              {/* Section 1: Fee & Period Selection */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="label-text">1. Nooca Fiiga</label>
+                  <select
+                    value={feeType}
+                    onChange={(e) => handleFeeTypeChange(e.target.value)}
+                    className="input-field font-semibold"
+                  >
+                    <option value="monthly">Monthly (Fiiga Bisha)</option>
+                    <option value="exam">Exam (Fiiga Imtixaanka)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="label-text">2. Bisha / Imtixaanka</label>
+                  <select
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value)}
+                    className="input-field font-semibold"
+                  >
+                    {feeType === 'monthly'
+                      ? monthOptions.map((m) => (
+                          <option key={m} value={m}>
+                            {formatMonthLabel(m)}
+                          </option>
+                        ))
+                      : EXAM_PERIODS.map((ex) => (
+                          <option key={ex} value={ex}>
+                            {ex}
+                          </option>
+                        ))}
+                    {!monthOptions.includes(period) && !EXAM_PERIODS.includes(period) && (
+                      <option value={period}>{formatMonthLabel(period)}</option>
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="label-text">3. Qiimo Dhimis / Discount ($)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={obligation.standardFee}
+                    step="0.01"
+                    value={discountInput}
+                    onChange={(e) => handleDiscountChange(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
+              </div>
+
+              {/* 4-Column Live Calculation Strip */}
+              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 lg:grid-cols-4">
+                <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Standard Fee</p>
+                  <p className="mt-1 text-lg font-extrabold text-slate-900">
+                    {formatCurrency(obligation.standardFee)}
+                  </p>
+                  {obligation.discount > 0 && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-blue-700">
+                      -{formatCurrency(obligation.discount)} → Due: {formatCurrency(obligation.amountDue)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Horay Loo Bixiyay</p>
+                  <p className="mt-1 text-lg font-extrabold text-emerald-700">
+                    {formatCurrency(obligation.amountPaidSoFar)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Balance Bill</p>
+                  <p
+                    className={`mt-1 text-lg font-extrabold ${
+                      obligation.balance > 0 ? 'text-rose-600' : 'text-emerald-700'
+                    }`}
+                  >
+                    {formatCurrency(obligation.balance)}
+                  </p>
+                </div>
+
+                <div className="flex flex-col justify-between rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Xaaladda</p>
+                  <div className="mt-1">{statusBadge}</div>
+                </div>
+              </div>
+
+              {/* Section 2: Payment Details (clean 2x2 grid) */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label-text">Lacagta La Bixinayo ($ USD) *</label>
+                  <input
+                    type="number"
+                    min="0.01"
+                    max={obligation.balance > 0 ? obligation.balance : undefined}
+                    step="0.01"
+                    required
+                    disabled={obligation.balance <= 0}
+                    value={amountPaidNow}
+                    onChange={(e) => setAmountPaidNow(e.target.value)}
+                    className="input-field text-base font-extrabold text-blue-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="label-text">Habka Lacag-bixinta *</label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="input-field font-semibold"
+                  >
+                    {PAYMENT_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="label-text">Taariikhda Lacag-bixinta *</label>
+                  <input
+                    type="date"
+                    required
+                    value={paymentDate}
+                    onChange={(e) => setPaymentDate(e.target.value)}
+                    className="input-field"
+                  />
+                </div>
+
+                <div>
+                  <label className="label-text">Fiiro Gaar ah (Optional)</label>
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Tusaale: Zaad Ref / Fariin..."
+                    className="input-field"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Footer Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+              <p className="text-xs text-slate-500">
+                Muddada la dooray:{' '}
+                <strong className="text-slate-900">{formatMonthLabel(period)}</strong>
+              </p>
+              <button
+                type="submit"
+                disabled={saving || obligation.balance <= 0}
+                className="btn-primary px-6 py-2.5"
+              >
+                <Receipt className="h-4 w-4" />
+                {saving ? 'Waa la qabanayaa...' : 'Qabo Lacagta & Soo saar Rasiidka'}
+              </button>
+            </div>
+          </form>
+
+          {/* Bottom Table 1: Unpaid Months (Bilaha Aan La Bixin) */}
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                <Calendar className="h-4 w-4 text-rose-500" />
+                Bilaha Aan La Bixin (Unpaid Bills)
+              </h3>
+              <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                Wadarta Haraaga: {formatCurrency(totalDebt)}
+              </span>
+            </div>
+            <Table
+              columns={['Muddada', 'Invoice #', 'Standard Fee', 'Discount', 'Due', 'Paid', 'Balance', 'Status', '']}
+              empty="Ma jiraan biilal aan la bixin oo u yaalla ardaygan."
+              rows={unpaidInvoices.map((inv) => (
+                <tr key={inv._id} className="hover:bg-slate-50">
+                  <td className="px-5 py-3.5 font-semibold text-slate-900">
+                    {formatMonthLabel(inv.monthOrTerm || inv.month).replace(' — Bishan', '')}
+                  </td>
+                  <td className="px-5 py-3.5 font-mono text-xs text-slate-500">{inv.invoiceNumber}</td>
+                  <td className="px-5 py-3.5">{formatCurrency(inv.baseAmount || inv.totalAmount)}</td>
+                  <td className="px-5 py-3.5 text-emerald-600">{formatCurrency(inv.discountAmount || 0)}</td>
+                  <td className="px-5 py-3.5 font-semibold">{formatCurrency(inv.totalAmount)}</td>
+                  <td className="px-5 py-3.5 text-emerald-700">{formatCurrency(inv.paidAmount)}</td>
+                  <td className="px-5 py-3.5 font-bold text-rose-600">{formatCurrency(inv.balance)}</td>
+                  <td className="px-5 py-3.5">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        inv.paidAmount > 0 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {inv.paidAmount > 0 ? 'Partial' : 'Unpaid'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handlePickUnpaidInvoice(inv)}
+                      className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+                    >
+                      Dooro Bisha
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            />
+          </div>
+
+          {/* Bottom Table 2: Payment History (Taariikhda Lacag-bixinta) */}
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                <Receipt className="h-4 w-4 text-blue-600" />
+                Taariikhda Lacag-bixinta (Payment History)
+              </h3>
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                Wadarta La Qabtay: {formatCurrency(totalCollectedFromStudent)}
+              </span>
+            </div>
+            <Table
+              columns={['Receipt No', 'Muddada', 'Taariikhda', 'Qaddarka', 'Xisaabiyaha', 'Fiiro Gaar ah', '']}
+              empty="Weli wax lacag-bixin ah looma diiwaangelin ardaygan."
+              rows={studentPayments.map((p) => (
+                <tr key={p._id} className="hover:bg-slate-50">
+                  <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-800">{p.receiptNumber}</td>
+                  <td className="px-5 py-3.5 font-medium text-slate-700">
+                    {p.invoiceId?.monthOrTerm || p.invoiceId?.month
+                      ? formatMonthLabel(p.invoiceId.monthOrTerm || p.invoiceId.month).replace(' — Bishan', '')
+                      : '—'}
+                  </td>
+                  <td className="px-5 py-3.5 text-slate-500">{formatDate(p.paymentDate)}</td>
+                  <td className="px-5 py-3.5 font-bold text-emerald-700">{formatCurrency(p.amount)}</td>
+                  <td className="px-5 py-3.5 text-slate-600">{p.receivedBy || p.recordedBy?.fullName || '—'}</td>
+                  <td className="px-5 py-3.5 text-xs text-slate-500">{p.notes || '—'}</td>
+                  <td className="px-5 py-3.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setActiveReceipt(p)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      <Printer className="h-3.5 w-3.5" /> Rasiidka
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            />
+          </div>
+        </div>
       )}
 
-      <Modal open={!!form} onClose={() => setForm(null)} title="Record Payment / Receipt" size="lg">
-        {form && (
-          <PaymentForm
-            data={data}
-            preset={form}
-            onCancel={() => setForm(null)}
-            onSaved={async (group) => {
-              await reload();
-              setForm(null);
-              setReceipt({ group, print: true });
-            }}
-          />
-        )}
-      </Modal>
-
-      <Modal open={!!bill} onClose={() => setBill(null)} title="Generate Bills" subtitle="One bill per student in the Mustawa">
-        {bill && (
-          <form onSubmit={saveBills} className="space-y-4">
-            <div>
-              <label className="label-text">Mustawa *</label>
-              <select
-                required
-                value={bill.classId}
-                onChange={(e) => setBill({ ...bill, classId: e.target.value })}
-                className="input-field"
-              >
-                <option value="">Select Mustawa</option>
-                {classes.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label-text">Fee *</label>
-              <select
-                required
-                value={bill.categoryId}
-                onChange={(e) => setBill({ ...bill, categoryId: e.target.value })}
-                className="input-field"
-              >
-                <option value="">{fees.length ? 'Select fee' : 'Add fees under Settings first'}</option>
-                {fees.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name} · {formatCurrency(c.amount)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="label-text">Month *</label>
-                <input
-                  type="month"
-                  required
-                  value={bill.month}
-                  onChange={(e) => setBill({ ...bill, month: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="label-text">Due date</label>
-                <input
-                  type="date"
-                  value={bill.dueDate}
-                  onChange={(e) => setBill({ ...bill, dueDate: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-            </div>
-            <FormActions onCancel={() => setBill(null)} saving={saving} label="Generate" />
-          </form>
-        )}
-      </Modal>
-    </div>
-  );
-}
-
-function Receipt({ lines, autoPrint, onBack }) {
-  useEffect(() => {
-    if (!autoPrint) return undefined;
-    const timer = setTimeout(() => window.print(), 400);
-    return () => clearTimeout(timer);
-  }, [autoPrint]);
-
-  const p = lines[0];
-  if (!p) return null;
-  const s = p.studentId;
-  const rows = [
-    ['Receipt No.', groupOf(p)],
-    ['Date', formatDate(p.paymentDate)],
-    ['Student', studentName(s)],
-    ['Student ID', s?.studentId || '—'],
-    ['Mustawa', s?.currentClass?.name || '—'],
-    ['Guardian', s ? `${s.guardianName} ${s.guardianPhone}` : '—'],
-    ['Method', p.method],
-    ['Reference', p.reference || '—'],
-    ['Received by', p.recordedBy?.fullName || '—'],
-  ];
-  return (
-    <div className="mx-auto max-w-xl">
-      <div className="mb-4 flex justify-between no-print">
-        <button type="button" className="btn-secondary" onClick={onBack}>
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-        <button type="button" className="btn-primary" onClick={() => window.print()}>
-          <Printer className="h-4 w-4" /> Print / PDF
-        </button>
-      </div>
-      <div className="card print-container p-5 sm:p-8">
-        <div className="border-b border-slate-200 pb-4 text-center">
-          <h2 className="text-xl font-extrabold text-slate-900">MachadKaab Institute</h2>
-          <p className="text-sm text-slate-500">Payment Receipt</p>
-        </div>
-        <dl className="divide-y divide-slate-100 text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-4 py-2">
-              <dt className="text-slate-500">{label}</dt>
-              <dd className="text-right font-medium text-slate-900">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <table className="mt-4 w-full text-sm">
-          <thead className="border-b border-slate-300 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="py-2 text-left">Fee</th>
-              <th className="py-2 text-right">Paid</th>
-              <th className="py-2 text-right">Balance now</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {lines.map((l) => (
-              <tr key={l._id}>
-                <td className="py-2">
-                  {l.invoiceId && `${l.invoiceId.items.map((i) => i.title).join(', ')} · ${monthLabel(l.invoiceId.month)}`}
-                </td>
-                <td className="py-2 text-right">{formatCurrency(l.amount)}</td>
-                <td className="py-2 text-right">{l.invoiceId ? formatCurrency(l.invoiceId.balance) : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="mt-4 flex items-center justify-between border-t-2 border-slate-900 pt-4">
-          <span className="font-semibold">Total Paid</span>
-          <span className="text-2xl font-extrabold">{formatCurrency(lines.reduce((n, l) => n + l.amount, 0))}</span>
-        </div>
-        {p.notes && <p className="mt-4 text-xs text-slate-500">{p.notes}</p>}
-      </div>
+      {/* Official Printable Receipt Modal */}
+      <ReceiptModal payment={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }

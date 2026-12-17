@@ -131,7 +131,7 @@ function SparklineKpiCard({
             }
           : undefined
       }
-      className={`rounded-2xl border border-slate-100/90 bg-white p-5 shadow-[0_4px_20px_-6px_rgba(15,23,42,0.06)] transition hover:shadow-[0_10px_28px_-8px_rgba(15,23,42,0.10)] flex flex-col justify-between ${
+      className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-blue-200/80 hover:shadow-card-hover flex flex-col justify-between ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
@@ -211,12 +211,12 @@ function DashboardHeaderBar({ fullName, subtitle, quickActions = [] }) {
   }, []);
 
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-5 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <div>
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight text-slate-900">
+        <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900">
           Dashboard
         </h1>
-        <p className="mt-1 text-[13.5px] text-slate-500">
+        <p className="mt-1 text-sm text-slate-500">
           {subtitle || `Welcome back, ${fullName}!`}
         </p>
       </div>

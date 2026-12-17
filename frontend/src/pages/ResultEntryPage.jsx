@@ -29,6 +29,7 @@ export default function ResultEntryPage({ card }) {
   const [yearId, setYearId] = useState(params.get('year') || '');
   const [classId, setClassId] = useState(params.get('mustawa') || '');
   const [subjectId, setSubjectId] = useState(params.get('subject') || ALL);
+  const [activeExamIdx, setActiveExamIdx] = useState(0); // 0 = Monthly, 1 = Midterm/Final
   const [sheets, setSheets] = useState(null); // one per subject shown
   const [values, setValues] = useState({});
   const [loading, setLoading] = useState(false);
@@ -319,92 +320,352 @@ export default function ResultEntryPage({ card }) {
             </div>
           )}
 
-          {groups.map((group) => {
-            const { exams, totalMax } = group.lines[0].sheet;
-            return (
-              <div key={group.key} className="card print-container overflow-hidden">
-                <div className="border-b border-slate-100 px-5 py-4">
-                  <h2 className="text-base font-bold text-blue-950">{group.heading}</h2>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    MachadKaab Institute · {title} · {names.year} · {names.mustawa}
-                  </p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200">
-                      <tr>
-                        {byStudent ? (
-                          <th className="px-4 py-3">Subject</th>
-                        ) : (
-                          <>
-                            <th className="px-4 py-3">Student ID</th>
-                            <th className="px-4 py-3">Student Name</th>
-                          </>
-                        )}
-                        {exams.map((x) => (
-                          <th key={x.type} className="px-4 py-3">
-                            {x.label}
-                          </th>
+          {byStudent ? (
+            /* All subjects: ONE single exam at a time, ONE clean input per subject, ONE row per student */
+            (() => {
+              const examTabs = sheets[0]?.exams || [];
+              const examIdx = activeExamIdx < examTabs.length ? activeExamIdx : 0;
+              const currentExamMeta = examTabs[examIdx] || { label: '', maxMarks: 0 };
+              const passPercentage = sheets[0]?.passPercentage ?? 50;
+              const grandMax = sheets.reduce((sum, sh) => sum + (sh.exams[examIdx]?.maxMarks || 0), 0);
+
+              // Unique sorted students across all sheets
+              const studentMap = new Map();
+              sheets.forEach((sh) => {
+                sh.rows.forEach((r) => {
+                  if (!studentMap.has(r._id)) {
+                    studentMap.set(r._id, { _id: r._id, studentId: r.studentId, fullName: r.fullName });
+                  }
+                });
+              });
+              const studentRows = [...studentMap.values()].sort((a, b) =>
+                String(a.studentId || '').localeCompare(String(b.studentId || ''))
+              );
+
+              const handleSingleMarkChange = (key, currentVals, idx, rawVal, maxMarks) => {
+                if (rawVal !== '') {
+                  const num = Number(rawVal);
+                  if (num < 0) return;
+                  if (num > maxMarks) {
+                    toast.error(`Dhibcuhu kama badnaan karaan ${maxMarks}!`, { id: 'max-marks-guard' });
+                    return;
+                  }
+                }
+                const next = [...currentVals];
+                next[idx] = rawVal;
+                setValues({ ...values, [key]: next });
+              };
+
+              // Ranked copy for the Official Print Broadsheet (highest total/average first, matching official school sheet)
+              const rankedPrintRows = studentRows
+                .map((st) => {
+                  let sumObtained = 0;
+                  let sumMax = 0;
+                  const subjectScores = sheets.map((sh) => {
+                    const row = sh.rows.find((r) => r._id === st._id) || st;
+                    const ex = sh.exams[examIdx];
+                    const val = valuesOf(sh, row)[examIdx];
+                    const hasVal = val !== '' && val !== null && val !== undefined && !Number.isNaN(Number(val));
+                    if (hasVal) {
+                      sumObtained += Number(val);
+                      sumMax += Number(ex?.maxMarks || 0);
+                    }
+                    return { subjectId: sh.subjectId, score: hasVal ? Number(val) : '—' };
+                  });
+                  const avg = sumMax > 0 ? Number(((sumObtained / sumMax) * 100).toFixed(2)) : 0;
+                  return {
+                    ...st,
+                    subjectScores,
+                    total: sumMax > 0 ? Number(sumObtained.toFixed(2)) : 0,
+                    avg,
+                    hasAny: sumMax > 0,
+                  };
+                })
+                .sort((a, b) => b.avg - a.avg || b.total - a.total || a.fullName.localeCompare(b.fullName));
+
+              return (
+                <>
+                  {/* Interactive Screen View (hidden on print) */}
+                  <div className="card no-print overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                      <div>
+                        <h2 className="text-base font-extrabold text-slate-900">
+                          {names.mustawa} — {currentExamMeta.label}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          MachadKaab Institute · {names.year} · {studentRows.length} student(s) · Max per subject: {currentExamMeta.maxMarks}
+                        </p>
+                      </div>
+
+                      {/* Clean single-exam switcher */}
+                      <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1">
+                        {examTabs.map((x, idx) => (
+                          <button
+                            key={x.type}
+                            type="button"
+                            onClick={() => setActiveExamIdx(idx)}
+                            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                              examIdx === idx
+                                ? 'bg-blue-600 text-white shadow-sm'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {x.label} ({x.maxMarks})
+                          </button>
                         ))}
-                        <th className="px-4 py-3 text-right">Total ({totalMax})</th>
-                        <th className="px-4 py-3 text-right">Percentage</th>
-                        <th className="px-4 py-3">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {group.lines.map(({ sheet, row }) => {
-                        const key = `${sheet.subjectId}|${row._id}`;
-                        const sum = summarise(sheet, row);
-                        return (
-                          <tr key={key}>
-                            {byStudent ? (
-                              <td className="px-4 py-2.5 font-semibold text-slate-900">
-                                {subjectName(sheet.subjectId)}
-                              </td>
-                            ) : (
-                              <>
-                                <td className="px-4 py-2.5 font-mono text-xs text-blue-700">{row.studentId}</td>
-                                <td className="px-4 py-2.5 font-semibold text-slate-900">{row.fullName}</td>
-                              </>
-                            )}
-                            {sheet.exams.map((x, i) => (
-                              <td key={x.type} className="px-4 py-2">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max={x.maxMarks}
-                                  step="any"
-                                  aria-label={`${x.label}, ${subjectName(sheet.subjectId)}, ${row.fullName}`}
-                                  placeholder={x.examId ? `/ ${x.maxMarks}` : 'No exam'}
-                                  disabled={!x.canEdit}
-                                  value={valuesOf(sheet, row)[i]}
-                                  onChange={(e) => {
-                                    const next = [...valuesOf(sheet, row)];
-                                    next[i] = e.target.value;
-                                    setValues({ ...values, [key]: next });
-                                  }}
-                                  className={`input-field w-28 ${
-                                    isInvalid(valuesOf(sheet, row)[i], x.maxMarks) ? '!border-rose-500 !bg-rose-50' : ''
-                                  }`}
-                                />
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          <tr>
+                            <th className="px-4 py-3.5">#</th>
+                            <th className="min-w-[180px] px-4 py-3.5">Student</th>
+                            {sheets.map((sh) => {
+                              const ex = sh.exams[examIdx];
+                              return (
+                                <th key={sh.subjectId} className="min-w-[120px] px-3 py-3.5 text-center">
+                                  <div className="text-slate-700">{subjectName(sh.subjectId)}</div>
+                                  <div className="mt-0.5 text-[10px] font-semibold text-blue-600">
+                                    Max: {ex?.maxMarks ?? 0}
+                                  </div>
+                                </th>
+                              );
+                            })}
+                            <th className="min-w-[100px] px-4 py-3.5 text-right">Total ({grandMax})</th>
+                            <th className="min-w-[85px] px-4 py-3.5 text-right">%</th>
+                            <th className="min-w-[105px] px-4 py-3.5 text-center">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {studentRows.map((st, idx) => {
+                            let sumObtained = 0;
+                            let sumMax = 0;
+                            let allEntered = true;
+
+                            sheets.forEach((sh) => {
+                              const row = sh.rows.find((r) => r._id === st._id) || st;
+                              const ex = sh.exams[examIdx];
+                              const val = valuesOf(sh, row)[examIdx];
+                              if (val === '' || val === null || val === undefined) {
+                                allEntered = false;
+                              } else if (!Number.isNaN(Number(val))) {
+                                sumObtained += Number(val);
+                                sumMax += Number(ex?.maxMarks || 0);
+                              }
+                            });
+
+                            const overallTotal = allEntered ? Number(sumObtained.toFixed(2)) : sumMax > 0 ? Number(sumObtained.toFixed(2)) : null;
+                            const overallPct =
+                              sumMax > 0 ? Number(((sumObtained / sumMax) * 100).toFixed(1)) : null;
+                            const overallStatus = !allEntered
+                              ? 'INCOMPLETE'
+                              : overallPct >= passPercentage
+                              ? 'PASS'
+                              : 'FAIL';
+
+                            return (
+                              <tr key={st._id} className="hover:bg-blue-50/30">
+                                <td className="px-4 py-3 text-xs text-slate-400">{idx + 1}</td>
+                                <td className="px-4 py-3">
+                                  <p className="font-bold text-slate-900">{st.fullName}</p>
+                                  <p className="font-mono text-[11px] text-blue-700">{st.studentId}</p>
+                                </td>
+
+                                {sheets.map((sh) => {
+                                  const row = sh.rows.find((r) => r._id === st._id) || st;
+                                  const key = `${sh.subjectId}|${row._id}`;
+                                  const v = valuesOf(sh, row);
+                                  const ex = sh.exams[examIdx];
+                                  return (
+                                    <td key={sh.subjectId} className="px-3 py-2.5 text-center">
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max={ex?.maxMarks}
+                                        step="any"
+                                        aria-label={`${ex?.label}, ${subjectName(sh.subjectId)}, ${st.fullName}`}
+                                        placeholder="—"
+                                        disabled={!ex?.canEdit}
+                                        value={v[examIdx]}
+                                        onChange={(e) =>
+                                          handleSingleMarkChange(key, v, examIdx, e.target.value, ex?.maxMarks ?? 100)
+                                        }
+                                        className={`input-field mx-auto w-20 px-2 py-1.5 text-center text-sm font-bold ${
+                                          isInvalid(v[examIdx], ex?.maxMarks) ? '!border-rose-500 !bg-rose-50' : ''
+                                        }`}
+                                      />
+                                    </td>
+                                  );
+                                })}
+
+                                <td className="px-4 py-3 text-right font-extrabold text-slate-900">
+                                  {overallTotal ?? '—'}
+                                </td>
+                                <td className="px-4 py-3 text-right font-bold text-blue-700">
+                                  {overallPct === null ? '—' : `${overallPct}%`}
+                                </td>
+                                <td className="px-4 py-3 text-center">
+                                  <Badge tone={statusTone[overallStatus]}>{overallStatus}</Badge>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Official School Broadsheet Print Layout (matches classic A4 result sheet) */}
+                  <div className="print-only print-container hidden bg-white text-black">
+                    {/* 3-Column Official Bilingual Header */}
+                    <div className="mb-2 flex items-center justify-between border-b-2 border-slate-900 pb-2">
+                      <div className="w-1/3 text-left">
+                        <p className="text-sm font-extrabold uppercase leading-tight tracking-tight text-black">
+                          MACHADKAAB INSTITUTE
+                        </p>
+                        <p className="text-[10px] font-semibold uppercase text-slate-700">
+                          Academic &amp; Examinations Office
+                        </p>
+                      </div>
+                      <div className="flex w-1/3 justify-center">
+                        <div className="flex h-12 w-20 items-center justify-center rounded-full border-2 border-slate-900 text-center">
+                          <span className="text-[9px] font-extrabold uppercase leading-tight">
+                            MachadKaab
+                            <br />
+                            IMS
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-1/3 text-right" dir="rtl">
+                        <p className="text-sm font-extrabold leading-tight text-black">معهد كاب للعلوم</p>
+                        <p className="text-[10px] font-semibold text-slate-700">مكتب الامتحانات والنتائج</p>
+                      </div>
+                    </div>
+
+                    {/* Exam Title & Mustawa Line */}
+                    <div className="mb-2 flex items-baseline justify-between px-1">
+                      <span className="w-20 text-[10px] font-semibold text-slate-700">
+                        Max: {currentExamMeta.maxMarks}
+                      </span>
+                      <h2 className="text-center text-xs font-extrabold text-black">
+                        Natiijada Imtixaanka {currentExamMeta.label} — Sanad Dugsiyeedka {names.year}
+                      </h2>
+                      <span className="w-20 text-right text-xs font-extrabold text-black">{names.mustawa}</span>
+                    </div>
+
+                    {/* Crisp Black-Bordered Broadsheet Table */}
+                    <table className="broadsheet-table">
+                      <thead>
+                        <tr>
+                          <th className="w-7 text-center">No</th>
+                          <th className="text-left">Magaca</th>
+                          {sheets.map((sh) => (
+                            <th key={sh.subjectId} className="text-center">
+                              {subjectName(sh.subjectId)}
+                            </th>
+                          ))}
+                          <th className="w-14 text-center">Total</th>
+                          <th className="w-14 text-center">Average</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rankedPrintRows.map((st, idx) => (
+                          <tr key={st._id}>
+                            <td className="text-center font-bold">{idx + 1}</td>
+                            <td className="text-left font-semibold">{st.fullName}</td>
+                            {st.subjectScores.map((sc) => (
+                              <td key={sc.subjectId} className="text-center font-semibold">
+                                {sc.score}
                               </td>
                             ))}
-                            <td className="px-4 py-2.5 text-right font-bold text-slate-900">{sum.total ?? '—'}</td>
-                            <td className="px-4 py-2.5 text-right font-bold text-blue-900">
-                              {sum.percentage === null ? '—' : `${sum.percentage}%`}
-                            </td>
-                            <td className="px-4 py-2.5">
-                              <Badge tone={statusTone[sum.status]}>{sum.status}</Badge>
+                            <td className="text-center font-extrabold">{st.hasAny ? st.total : '—'}</td>
+                            <td className="text-center font-extrabold">
+                              {st.hasAny ? st.avg.toFixed(2) : '—'}
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              );
+            })()
+          ) : (
+            groups.map((group) => {
+              const { exams, totalMax } = group.lines[0].sheet;
+              return (
+                <div key={group.key} className="card print-container overflow-hidden">
+                  <div className="border-b border-slate-100 px-5 py-4">
+                    <h2 className="text-base font-bold text-blue-950">{group.heading}</h2>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      MachadKaab Institute · {title} · {names.year} · {names.mustawa}
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-3">Student ID</th>
+                          <th className="px-4 py-3">Student Name</th>
+                          {exams.map((x) => (
+                            <th key={x.type} className="px-4 py-3">
+                              {x.label}
+                            </th>
+                          ))}
+                          <th className="px-4 py-3 text-right">Total ({totalMax})</th>
+                          <th className="px-4 py-3 text-right">Percentage</th>
+                          <th className="px-4 py-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {group.lines.map(({ sheet, row }) => {
+                          const key = `${sheet.subjectId}|${row._id}`;
+                          const sum = summarise(sheet, row);
+                          return (
+                            <tr key={key}>
+                              <td className="px-4 py-2.5 font-mono text-xs text-blue-700">{row.studentId}</td>
+                              <td className="px-4 py-2.5 font-semibold text-slate-900">{row.fullName}</td>
+                              {sheet.exams.map((x, i) => (
+                                <td key={x.type} className="px-4 py-2">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max={x.maxMarks}
+                                    step="any"
+                                    aria-label={`${x.label}, ${subjectName(sheet.subjectId)}, ${row.fullName}`}
+                                    placeholder={x.examId ? `/ ${x.maxMarks}` : 'No exam'}
+                                    disabled={!x.canEdit}
+                                    value={valuesOf(sheet, row)[i]}
+                                    onChange={(e) => {
+                                      const next = [...valuesOf(sheet, row)];
+                                      next[i] = e.target.value;
+                                      setValues({ ...values, [key]: next });
+                                    }}
+                                    className={`input-field w-28 ${
+                                      isInvalid(valuesOf(sheet, row)[i], x.maxMarks) ? '!border-rose-500 !bg-rose-50' : ''
+                                    }`}
+                                  />
+                                </td>
+                              ))}
+                              <td className="px-4 py-2.5 text-right font-bold text-slate-900">{sum.total ?? '—'}</td>
+                              <td className="px-4 py-2.5 text-right font-bold text-blue-900">
+                                {sum.percentage === null ? '—' : `${sum.percentage}%`}
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <Badge tone={statusTone[sum.status]}>{sum.status}</Badge>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
 
           <div className="no-print flex justify-end">
             <button type="submit" disabled={saving || !dirty} className="btn-primary">

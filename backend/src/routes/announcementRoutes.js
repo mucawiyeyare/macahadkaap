@@ -52,11 +52,11 @@ router.get(
   })
 );
 
-// POST /api/announcements (Admin or Teacher)
+// POST /api/announcements (Admin only)
 router.post(
   '/',
   protect,
-  authorize('admin', 'teacher'),
+  authorize('admin'),
   [
     body('title').trim().notEmpty().withMessage('Title is required'),
     body('message').trim().notEmpty().withMessage('Message is required'),
@@ -68,9 +68,9 @@ router.post(
       title,
       message,
       type: type || 'general',
-      targetRole: req.user.role === 'teacher' ? 'student' : targetRole || 'all',
+      targetRole: targetRole || 'all',
       targetClass: targetClass || null,
-      isPinned: req.user.role === 'admin' ? Boolean(isPinned) : false,
+      isPinned: Boolean(isPinned),
       createdBy: req.user._id,
       readBy: [req.user._id],
     });

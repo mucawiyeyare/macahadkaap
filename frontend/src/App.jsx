@@ -14,12 +14,15 @@ import RankingPage from './pages/RankingPage';
 import AttendancePage from './pages/AttendancePage';
 import ReceiptsPage from './pages/finance/ReceiptsPage';
 import FeeSettingsPage from './pages/finance/FeeSettingsPage';
+import DiscountsPage from './pages/finance/DiscountsPage';
 import ExpensesPage from './pages/finance/ExpensesPage';
 import PayrollPage from './pages/finance/PayrollPage';
 import FinanceReportsPage from './pages/finance/FinanceReportsPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import SettingsPage from './pages/SettingsPage';
 import TeacherClassesPage from './pages/TeacherClassesPage';
+import TeacherExamsPage from './pages/TeacherExamsPage';
+import TeacherResultsPage from './pages/TeacherResultsPage';
 import StudentResultsPage from './pages/StudentResultsPage';
 import StudentAttendancePage from './pages/StudentAttendancePage';
 import StudentPaymentsPage from './pages/StudentPaymentsPage';
@@ -123,6 +126,14 @@ export default function App() {
               }
             />
             <Route
+              path="/finance/discounts"
+              element={
+                <ProtectedRoute finance>
+                  <DiscountsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/expenses"
               element={
                 <ProtectedRoute finance>
@@ -187,6 +198,23 @@ export default function App() {
             ))}
 
             {/* Teacher Portal */}
+            <Route
+              path="/teacher/exams"
+              element={
+                <ProtectedRoute roles={['teacher']}>
+                  <TeacherExamsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/results"
+              element={
+                <ProtectedRoute roles={['teacher']}>
+                  <TeacherResultsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/teacher/exams-results" element={<Navigate to="/teacher/results" replace />} />
             <Route
               path="/my-classes"
               element={

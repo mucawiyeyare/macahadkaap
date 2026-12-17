@@ -3,6 +3,7 @@ import { body } from 'express-validator';
 import Attendance from '../models/Attendance.js';
 import Student from '../models/Student.js';
 import AcademicYear from '../models/AcademicYear.js';
+import ActivityLog from '../models/ActivityLog.js';
 import { protect, authorize, getTeacherAssignedClassIds, isTeacherAssigned } from '../middleware/auth.js';
 import { asyncHandler, validateRequest } from '../middleware/errorHandler.js';
 
@@ -26,7 +27,7 @@ router.get(
       filter.student = req.student._id;
     } else if (req.user.role === 'teacher') {
       const assignedIds = getTeacherAssignedClassIds(req.teacher);
-      if (classId) {
+      if (classId && classId !== 'all') {
         if (!assignedIds.includes(classId)) {
           return res.status(403).json({ message: 'You are not assigned to this Mustawa.' });
         }
@@ -89,7 +90,8 @@ router.post(
   ],
   validateRequest,
   asyncHandler(async (req, res) => {
-    const { classId, academicYearId, subjectId, date, records } = req.body;
+    const { classId, academicYearId, subjectId, date, records, editReason = '' } = req.body;
+    const trimmedReason = String(editReason || '').trim();
 
     if (req.user.role === 'teacher' && !isTeacherAssigned(req.teacher, classId)) {
       return res.status(403).json({ message: 'You are not assigned to record attendance for this Mustawa.' });
@@ -105,6 +107,33 @@ router.post(
     }
 
     const normalizedDate = normalizeUTCDate(date);
+
+    // Detect if existing attendance records are being edited
+    const existingRecords = await Attendance.find({ class: classId, date: normalizedDate }).populate({
+      path: 'student',
+      select: 'studentId user',
+      populate: { path: 'user', select: 'fullName' },
+    });
+    const existingMap = new Map(existingRecords.map((r) => [String(r.student?._id || r.student), r]));
+    const attendanceChanges = [];
+    for (const item of records) {
+      const oldRec = existingMap.get(String(item.studentId));
+      if (oldRec && item.status && oldRec.status !== item.status) {
+        attendanceChanges.push({
+          studentName: oldRec.student?.user?.fullName || 'Arday',
+          studentCode: oldRec.student?.studentId || '',
+          from: oldRec.status,
+          to: item.status,
+        });
+      }
+    }
+
+    if (attendanceChanges.length > 0 && req.user.role === 'teacher' && trimmedReason.length < 3) {
+      return res.status(400).json({
+        message: 'Fadlan geli sababta aad u beddelayso xaadirinta (ugu yaraan 3 xaraf).',
+      });
+    }
+
     const ops = [];
 
     for (const item of records) {
@@ -133,6 +162,19 @@ router.post(
     }
 
     await Attendance.bulkWrite(ops);
+
+    if (attendanceChanges.length > 0 && trimmedReason) {
+      await ActivityLog.create({
+        action: 'attendance_edit',
+        actor: req.user._id,
+        teacher: req.teacher?._id || null,
+        class: classId,
+        subject: subjectId || null,
+        date: normalizedDate.toISOString().slice(0, 10),
+        reason: trimmedReason,
+        changes: attendanceChanges,
+      });
+    }
 
     const saved = await Attendance.find({ class: classId, date: normalizedDate })
       .populate({
@@ -187,7 +229,7 @@ router.get(
       };
     });
 
-    res.json({ date: normalizedDate, classId, sheet });
+    res.json({ date: normalizedDate, classId, alreadyRecorded: existing.length > 0, sheet });
   })
 );
 

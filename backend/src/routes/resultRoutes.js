@@ -9,6 +9,7 @@ import PromotionRecord from '../models/PromotionRecord.js';
 import GradingRule from '../models/GradingRule.js';
 import AcademicYear from '../models/AcademicYear.js';
 import ClassModel from '../models/Class.js';
+import ActivityLog from '../models/ActivityLog.js';
 import { protect, authorize, isTeacherAssigned, getTeacherAssignedClassIds } from '../middleware/auth.js';
 import { finalizeIfFinalsComplete } from '../services/promotionService.js';
 import { buildResultCards } from '../services/cardService.js';
@@ -390,6 +391,7 @@ router.get(
       exam,
       passPercentage: rule.passPercentage,
       gradeScale: rule.gradeScale,
+      hasExistingMarks: existingResults.length > 0,
       rows,
     });
   })
@@ -420,7 +422,37 @@ router.post(
     }
 
     const rule = await GradingRule.getActiveRule();
-    const { entries } = req.body;
+    const { entries, editReason = '' } = req.body;
+    const trimmedReason = String(editReason || '').trim();
+
+    // Detect if any previously saved marks are being modified
+    const existingResults = await Result.find({ examination: exam._id }).populate({
+      path: 'student',
+      select: 'studentId user',
+      populate: { path: 'user', select: 'fullName' },
+    });
+    const existingMap = new Map(existingResults.map((r) => [String(r.student?._id || r.student), r]));
+    const markChanges = [];
+    for (const item of entries) {
+      if (item.marksObtained === '' || item.marksObtained === null || item.marksObtained === undefined) continue;
+      const oldRec = existingMap.get(String(item.studentId));
+      const nextMarks = Number(item.marksObtained);
+      if (oldRec && !Number.isNaN(nextMarks) && Number(oldRec.marksObtained) !== nextMarks) {
+        markChanges.push({
+          studentName: oldRec.student?.user?.fullName || 'Arday',
+          studentCode: oldRec.student?.studentId || '',
+          from: String(oldRec.marksObtained),
+          to: String(nextMarks),
+        });
+      }
+    }
+
+    if (markChanges.length > 0 && req.user.role === 'teacher' && trimmedReason.length < 3) {
+      return res.status(400).json({
+        message: 'Fadlan geli sababta aad u beddelayso dhibcaha ardayda (ugu yaraan 3 xaraf).',
+      });
+    }
+
     const saved = [];
 
     for (const item of entries) {
@@ -462,6 +494,19 @@ router.post(
     if (saved.length > 0 && exam.status === 'scheduled') {
       exam.status = 'completed';
       await exam.save();
+    }
+
+    if (markChanges.length > 0 && trimmedReason) {
+      await ActivityLog.create({
+        action: 'mark_edit',
+        actor: req.user._id,
+        teacher: req.teacher?._id || null,
+        class: exam.class,
+        subject: exam.subject,
+        examination: exam._id,
+        reason: trimmedReason,
+        changes: markChanges,
+      });
     }
 
     // Once every Final mark is in: lock marks, create the next year and promote.

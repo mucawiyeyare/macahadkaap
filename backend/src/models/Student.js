@@ -104,6 +104,21 @@ const studentSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    discountType: {
+      type: String,
+      enum: ['none', 'fixed', 'percent'],
+      default: 'none',
+    },
+    discountValue: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    discountReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     academicHistory: [academicHistorySchema],
   },
   { timestamps: true }

@@ -35,6 +35,8 @@ export const protect = async (req, res, next) => {
 
     if (user.role === 'teacher') {
       req.teacher = await Teacher.findOne({ user: user._id })
+        .populate('assignedClassIds', 'name code level isFinalClass')
+        .populate('assignedSubjectIds', 'name code')
         .populate('assignments.class', 'name code level isFinalClass')
         .populate('assignments.subject', 'name code')
         .populate('assignments.academicYear', 'name isCurrent');
@@ -60,23 +62,32 @@ export const authorize = (...roles) => (req, res, next) => {
 };
 
 export const getTeacherAssignedClassIds = (teacher) => {
-  if (!teacher || !Array.isArray(teacher.assignments)) return [];
+  if (!teacher) return [];
   const set = new Set();
-  for (const a of teacher.assignments) {
+  for (const c of teacher.assignedClassIds || []) {
+    if (c) set.add((c._id || c).toString());
+  }
+  for (const a of teacher.assignments || []) {
     if (a.class) set.add((a.class._id || a.class).toString());
   }
   return Array.from(set);
 };
 
 export const isTeacherAssigned = (teacher, classId, subjectId = null) => {
-  if (!teacher || !Array.isArray(teacher.assignments)) return false;
-  return teacher.assignments.some((a) => {
+  if (!teacher) return false;
+  const targetClass = classId?.toString();
+  const inDirectClasses = (teacher.assignedClassIds || []).some(
+    (c) => (c._id || c)?.toString() === targetClass
+  );
+  if (!subjectId && inDirectClasses) return true;
+  const inAssignments = (teacher.assignments || []).some((a) => {
     const cId = (a.class?._id || a.class)?.toString();
     const sId = (a.subject?._id || a.subject)?.toString();
-    if (cId !== classId?.toString()) return false;
+    if (cId !== targetClass) return false;
     if (subjectId && sId !== subjectId?.toString()) return false;
     return true;
   });
+  return inAssignments || inDirectClasses;
 };
 
 export const hasFinanceAccess = (user) =>

@@ -46,13 +46,10 @@ export default function RankingPage() {
   }, [yearId, classId, card]);
 
   const hasRows = data?.rows.length > 0;
-  const heading = [
-    EXAM_SETS.find((s) => s.id === card).label,
-    years.find((y) => y._id === yearId)?.name,
-    classes.find((c) => c._id === classId)?.name,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const examLabel = EXAM_SETS.find((s) => s.id === card)?.label || '';
+  const yearName = years.find((y) => y._id === yearId)?.name || '';
+  const mustawaName = classes.find((c) => c._id === classId)?.name || '';
+  const heading = [examLabel, yearName, mustawaName].filter(Boolean).join(' · ');
 
   const select = (label, value, onChange, items, placeholder) => (
     <div>
@@ -95,56 +92,129 @@ export default function RankingPage() {
       ) : !hasRows ? (
         <EmptyState icon={FileText} title="No students" description="No students belong to this Mustawa for that year." />
       ) : (
-        <div className="card print-container overflow-hidden">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-base font-bold text-blue-950">MachadKaab Institute — Result Ranking</h2>
-            <p className="mt-0.5 text-xs text-slate-600">{heading}</p>
+        <>
+          {/* Interactive Screen View (hidden on print) */}
+          <div className="card no-print overflow-hidden">
+            <div className="border-b border-slate-100 px-5 py-4">
+              <h2 className="text-base font-bold text-slate-900">MachadKaab Institute — Result Ranking</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{heading}</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3">Position</th>
+                    <th className="px-4 py-3">Student ID</th>
+                    <th className="px-4 py-3">Student Name</th>
+                    {data.subjects.map((s) => (
+                      <th key={s._id} className="px-4 py-3 text-right">
+                        {s.name}
+                      </th>
+                    ))}
+                    <th className="px-4 py-3 text-right">Total</th>
+                    <th className="px-4 py-3 text-right">%</th>
+                    <th className="px-4 py-3">Grade</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.rows.map((r) => (
+                    <tr key={r._id}>
+                      <td className="px-4 py-2.5 text-lg font-extrabold text-blue-700">{r.position ?? '—'}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-blue-700 whitespace-nowrap">{r.studentId}</td>
+                      <td className="px-4 py-2.5 font-semibold text-slate-900">{r.fullName}</td>
+                      {data.subjects.map((s) => (
+                        <td key={s._id} className="px-4 py-2.5 text-right font-medium text-slate-700">
+                          {r.scores[s._id] ?? '—'}
+                        </td>
+                      ))}
+                      <td className="px-4 py-2.5 text-right font-extrabold text-slate-900 whitespace-nowrap">
+                        {r.total ?? '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-bold text-blue-700 whitespace-nowrap">
+                        {r.percentage === null ? '—' : `${r.percentage}%`}
+                      </td>
+                      <td className="px-4 py-2.5 font-bold">{r.grade ?? '—'}</td>
+                      <td className="px-4 py-2.5">
+                        <Badge tone={statusTone[r.status]}>{r.status}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200">
+
+          {/* Official School Broadsheet Print Layout */}
+          <div className="print-only print-container hidden bg-white text-black">
+            <div className="mb-2 flex items-center justify-between border-b-2 border-slate-900 pb-2">
+              <div className="w-1/3 text-left">
+                <p className="text-sm font-extrabold uppercase leading-tight tracking-tight text-black">
+                  MACHADKAAB INSTITUTE
+                </p>
+                <p className="text-[10px] font-semibold uppercase text-slate-700">
+                  Academic &amp; Examinations Office
+                </p>
+              </div>
+              <div className="flex w-1/3 justify-center">
+                <div className="flex h-12 w-20 items-center justify-center rounded-full border-2 border-slate-900 text-center">
+                  <span className="text-[9px] font-extrabold uppercase leading-tight">
+                    MachadKaab
+                    <br />
+                    IMS
+                  </span>
+                </div>
+              </div>
+              <div className="w-1/3 text-right" dir="rtl">
+                <p className="text-sm font-extrabold leading-tight text-black">معهد كاب للعلوم</p>
+                <p className="text-[10px] font-semibold text-slate-700">مكتب الامتحانات والنتائج</p>
+              </div>
+            </div>
+
+            <div className="mb-2 flex items-baseline justify-between px-1">
+              <span className="w-24 text-[10px] font-semibold text-slate-700">
+                {data.rows.length} Arday
+              </span>
+              <h2 className="text-center text-xs font-extrabold text-black">
+                Natiijada Imtixaanka {examLabel} — Sanad Dugsiyeedka {yearName}
+              </h2>
+              <span className="w-24 text-right text-xs font-extrabold text-black">{mustawaName}</span>
+            </div>
+
+            <table className="broadsheet-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">Position</th>
-                  <th className="px-4 py-3">Student ID</th>
-                  <th className="px-4 py-3">Student Name</th>
+                  <th className="w-7 text-center">No</th>
+                  <th className="text-left">Magaca</th>
                   {data.subjects.map((s) => (
-                    <th key={s._id} className="px-4 py-3 text-right">
+                    <th key={s._id} className="text-center">
                       {s.name}
                     </th>
                   ))}
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3 text-right">%</th>
-                  <th className="px-4 py-3">Grade</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="w-14 text-center">Total</th>
+                  <th className="w-14 text-center">Average</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {data.rows.map((r) => (
+              <tbody>
+                {data.rows.map((r, idx) => (
                   <tr key={r._id}>
-                    <td className="px-4 py-2.5 text-lg font-extrabold text-blue-900">{r.position ?? '—'}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs text-blue-700">{r.studentId}</td>
-                    <td className="px-4 py-2.5 font-semibold text-slate-900">{r.fullName}</td>
+                    <td className="text-center font-bold">{r.position ?? idx + 1}</td>
+                    <td className="text-left font-semibold">{r.fullName}</td>
                     {data.subjects.map((s) => (
-                      <td key={s._id} className="px-4 py-2.5 text-right">
+                      <td key={s._id} className="text-center font-semibold">
                         {r.scores[s._id] ?? '—'}
                       </td>
                     ))}
-                    <td className="px-4 py-2.5 text-right font-bold text-slate-900">
-                      {r.total === null ? '—' : `${r.total} / ${r.max}`}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-bold text-blue-900">
-                      {r.percentage === null ? '—' : `${r.percentage}%`}
-                    </td>
-                    <td className="px-4 py-2.5 font-bold">{r.grade ?? '—'}</td>
-                    <td className="px-4 py-2.5">
-                      <Badge tone={statusTone[r.status]}>{r.status}</Badge>
+                    <td className="text-center font-extrabold">{r.total ?? '—'}</td>
+                    <td className="text-center font-extrabold">
+                      {r.percentage === null ? '—' : Number(r.percentage).toFixed(2)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

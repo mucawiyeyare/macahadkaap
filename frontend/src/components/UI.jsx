@@ -2,44 +2,40 @@ import { X, Search, Loader2 } from 'lucide-react';
 
 export function PageHeader({ title, subtitle, actions }) {
   return (
-    <div className="page-enter mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between no-print">
-      <div className="flex items-start gap-3.5">
-        <span className="mt-1 hidden h-9 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-blue-500 to-indigo-600 shadow-glow sm:block" />
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-          {subtitle && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500">{subtitle}</p>}
-        </div>
+    <div className="page-enter mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-5 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-6 no-print">
+      <div className="min-w-0">
+        <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500 sm:text-sm">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>}
     </div>
   );
 }
 
 const toneStyles = {
-  blue: { tile: 'from-blue-500 to-blue-700', bar: 'from-blue-500 to-sky-400', glow: 'shadow-[0_8px_20px_-6px_rgba(37,99,235,0.55)]' },
-  emerald: { tile: 'from-emerald-500 to-emerald-700', bar: 'from-emerald-500 to-teal-400', glow: 'shadow-[0_8px_20px_-6px_rgba(5,150,105,0.55)]' },
-  amber: { tile: 'from-amber-400 to-orange-500', bar: 'from-amber-400 to-orange-400', glow: 'shadow-[0_8px_20px_-6px_rgba(245,158,11,0.55)]' },
-  rose: { tile: 'from-rose-500 to-rose-700', bar: 'from-rose-500 to-pink-400', glow: 'shadow-[0_8px_20px_-6px_rgba(225,29,72,0.55)]' },
-  indigo: { tile: 'from-indigo-500 to-violet-600', bar: 'from-indigo-500 to-violet-400', glow: 'shadow-[0_8px_20px_-6px_rgba(79,70,229,0.55)]' },
-  slate: { tile: 'from-slate-500 to-slate-700', bar: 'from-slate-400 to-slate-300', glow: 'shadow-[0_8px_20px_-6px_rgba(71,85,105,0.5)]' },
+  blue: { iconBg: 'bg-blue-50 text-blue-600 ring-blue-100', accent: 'text-blue-700' },
+  emerald: { iconBg: 'bg-emerald-50 text-emerald-600 ring-emerald-100', accent: 'text-emerald-700' },
+  amber: { iconBg: 'bg-amber-50 text-amber-600 ring-amber-100', accent: 'text-amber-700' },
+  rose: { iconBg: 'bg-rose-50 text-rose-600 ring-rose-100', accent: 'text-rose-700' },
+  indigo: { iconBg: 'bg-indigo-50 text-indigo-600 ring-indigo-100', accent: 'text-indigo-700' },
+  slate: { iconBg: 'bg-slate-100 text-slate-600 ring-slate-200', accent: 'text-slate-700' },
 };
 
 export function StatCard({ icon: Icon, label, value, subtext, tone = 'blue' }) {
   const t = toneStyles[tone] || toneStyles.blue;
   return (
-    <div className="card card-hover page-enter group relative overflow-hidden p-5">
-      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.bar}`} />
+    <div className="card card-hover page-enter group p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-          <p className="mt-2.5 text-3xl font-extrabold tracking-tight text-slate-900">{value}</p>
-          {subtext && <p className="mt-1.5 text-xs text-slate-500">{subtext}</p>}
+          <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{value}</p>
+          {subtext && <p className="mt-1 text-xs font-medium text-slate-500">{subtext}</p>}
         </div>
         {Icon && (
           <div
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white transition duration-200 group-hover:scale-110 ${t.tile} ${t.glow}`}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 transition duration-200 group-hover:scale-105 ${t.iconBg}`}
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-5 w-5" strokeWidth={2} />
           </div>
         )}
       </div>
@@ -48,18 +44,18 @@ export function StatCard({ icon: Icon, label, value, subtext, tone = 'blue' }) {
 }
 
 const badgeStyles = {
-  blue: 'bg-blue-50 text-blue-700 ring-blue-200 [--dot:#3b82f6]',
-  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-200 [--dot:#10b981]',
-  rose: 'bg-rose-50 text-rose-700 ring-rose-200 [--dot:#f43f5e]',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-200 [--dot:#f59e0b]',
-  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-200 [--dot:#6366f1]',
-  slate: 'bg-slate-100 text-slate-700 ring-slate-200 [--dot:#64748b]',
+  blue: 'bg-blue-50 text-blue-700 ring-blue-200/80 [--dot:#2563eb]',
+  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80 [--dot:#10b981]',
+  rose: 'bg-rose-50 text-rose-700 ring-rose-200/80 [--dot:#f43f5e]',
+  amber: 'bg-amber-50 text-amber-800 ring-amber-200/80 [--dot:#f59e0b]',
+  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-200/80 [--dot:#6366f1]',
+  slate: 'bg-slate-100 text-slate-700 ring-slate-200/80 [--dot:#64748b]',
 };
 
 export function Badge({ children, tone = 'blue', className = '' }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm ring-1 ring-inset ${
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
         badgeStyles[tone] || badgeStyles.blue
       } ${className}`}
     >
@@ -90,17 +86,17 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md' })
     size === 'lg' ? 'max-w-2xl' : size === 'xl' ? 'max-w-4xl' : 'max-w-lg';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm">
-      <div className={`w-full ${maxWidth} max-h-[90vh] animate-pop-in overflow-hidden rounded-3xl bg-white shadow-elevated ring-1 ring-slate-200 flex flex-col`}>
-        <div className="flex items-start justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-blue-50/60 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      <div className={`w-full ${maxWidth} max-h-[90vh] animate-pop-in overflow-hidden rounded-2xl bg-white shadow-elevated ring-1 ring-slate-200/90 flex flex-col`}>
+        <div className="flex items-start justify-between border-b border-slate-100 bg-slate-50/70 px-6 py-4">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">{title}</h3>
+            <h3 className="text-base font-extrabold text-slate-900">{title}</h3>
             {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -122,15 +118,15 @@ export function LoadingSpinner({ label = 'Loading...' }) {
 
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
-    <div className="page-enter flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/80 px-6 py-14 text-center shadow-card">
+    <div className="page-enter flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-white px-6 py-14 text-center">
       {Icon && (
-        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-600 shadow-soft">
+        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
           <Icon className="h-6 w-6" />
         </div>
       )}
-      <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-      {description && <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <h3 className="text-base font-bold text-slate-900">{title}</h3>
+      {description && <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

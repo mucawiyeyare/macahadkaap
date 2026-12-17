@@ -3,6 +3,10 @@ import { body } from 'express-validator';
 import User from '../models/User.js';
 import Student from '../models/Student.js';
 import PromotionRecord from '../models/PromotionRecord.js';
+import Invoice from '../models/Invoice.js';
+import Payment from '../models/Payment.js';
+import Result from '../models/Result.js';
+import Attendance from '../models/Attendance.js';
 import { protect, authorize, getTeacherAssignedClassIds } from '../middleware/auth.js';
 import { asyncHandler, validateRequest } from '../middleware/errorHandler.js';
 import { generateStudentId } from '../utils/idGenerator.js';
@@ -108,6 +112,93 @@ router.post(
     res.json({
       message: `${summary.deletedStudentsCount} student(s) and all related records deleted successfully.`,
       summary,
+    });
+  })
+);
+
+// GET /api/students/:id/profile (Full in-page student detail profile)
+router.get(
+  '/:id/profile',
+  protect,
+  authorize('admin', 'teacher'),
+  asyncHandler(async (req, res) => {
+    const student = await Student.findById(req.params.id)
+      .populate('user', 'fullName email phone isActive lastLogin')
+      .populate('currentClass', 'name code level isFinalClass tuitionFee')
+      .populate('currentAcademicYear', 'name isCurrent status')
+      .populate('graduationYear', 'name')
+      .populate('academicHistory.class', 'name code level')
+      .populate('academicHistory.promotedToClass', 'name code level')
+      .populate('academicHistory.academicYear', 'name');
+
+    if (!student) {
+      return res.status(404).json({ message: 'Student not found.' });
+    }
+
+    const [invoices, payments, results, attendance, promotions] = await Promise.all([
+      Invoice.find({ studentId: student._id }).sort({ createdAt: -1 }),
+      Payment.find({ studentId: student._id })
+        .populate('invoiceId', 'invoiceNumber title month monthOrTerm')
+        .populate('recordedBy', 'fullName')
+        .sort({ paymentDate: -1, createdAt: -1 }),
+      Result.find({ student: student._id })
+        .populate('subject', 'name code')
+        .populate('class', 'name')
+        .populate('examination', 'title type examDate')
+        .populate('academicYear', 'name')
+        .sort({ createdAt: -1 })
+        .limit(60),
+      Attendance.find({ student: student._id })
+        .populate('class', 'name')
+        .sort({ date: -1 })
+        .limit(90),
+      PromotionRecord.find({ student: student._id })
+        .populate('fromClass', 'name code')
+        .populate('toClass', 'name code')
+        .populate('academicYear', 'name')
+        .sort({ executedAt: -1 }),
+    ]);
+
+    const totalBilled = invoices.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+    const totalPaid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const totalBalance = invoices.reduce((s, i) => s + (Number(i.balance) || 0), 0);
+    const unpaidCount = invoices.filter((i) => (i.balance || 0) > 0).length;
+
+    const presentDays = attendance.filter((a) => a.status === 'present').length;
+    const absentDays = attendance.filter((a) => a.status === 'absent').length;
+    const lateDays = attendance.filter((a) => a.status === 'late').length;
+    const excusedDays = attendance.filter((a) => a.status === 'excused').length;
+    const attendanceTotal = attendance.length;
+    const attendanceRate =
+      attendanceTotal > 0 ? Number((((presentDays + lateDays) / attendanceTotal) * 100).toFixed(1)) : 0;
+
+    const averagePercentage =
+      results.length > 0
+        ? Number((results.reduce((s, r) => s + (Number(r.percentage) || 0), 0) / results.length).toFixed(1))
+        : 0;
+
+    res.json({
+      student,
+      invoices,
+      payments,
+      results,
+      attendance,
+      promotions,
+      stats: {
+        totalBilled,
+        totalPaid,
+        totalBalance,
+        unpaidCount,
+        attendanceTotal,
+        presentDays,
+        absentDays,
+        lateDays,
+        excusedDays,
+        attendanceRate,
+        resultsCount: results.length,
+        averagePercentage,
+        promotionsCount: promotions.length,
+      },
     });
   })
 );

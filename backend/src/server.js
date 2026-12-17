@@ -24,6 +24,7 @@ import classSubjectRoutes from './routes/classSubjectRoutes.js';
 import financeRoutes from './routes/financeRoutes.js';
 import { migrateLegacyFeeRecords } from './services/financeService.js';
 import certificateRoutes from './routes/certificateRoutes.js';
+import auditLogRoutes from './routes/auditLogRoutes.js';
 
 dotenv.config();
 
@@ -83,10 +84,12 @@ app.use('/api/promotions', promotionRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/institute/finance', financeRoutes);
+app.use('/api/finance', financeRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/grading-rules', gradingRuleRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/certificates', certificateRoutes);
+app.use('/api/audit-logs', auditLogRoutes);
 
 // Error Handling
 app.use(notFound);
