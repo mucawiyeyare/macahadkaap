@@ -19,6 +19,7 @@ import ExpensesPage from './pages/finance/ExpensesPage';
 import PayrollPage from './pages/finance/PayrollPage';
 import FinanceReportsPage from './pages/finance/FinanceReportsPage';
 import AnnouncementsPage from './pages/AnnouncementsPage';
+import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
 import TeacherClassesPage from './pages/TeacherClassesPage';
 import TeacherExamsPage from './pages/TeacherExamsPage';
@@ -169,6 +170,14 @@ export default function App() {
               }
             />
             <Route path="/payments" element={<Navigate to="/finance/receipts" replace />} />
+            <Route
+              path="/users"
+              element={
+                <ProtectedRoute roles={['admin']}>
+                  <UsersPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/settings"
               element={

@@ -24,6 +24,7 @@ import {
   ChevronRight,
   User,
   Building2,
+  UserCog,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -57,7 +58,8 @@ const NAV_BY_ROLE = {
     { to: '/certificates', label: 'Graduates & Certs', icon: Award },
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/announcements', label: 'Announcements', icon: Bell },
-    { to: '/settings', label: 'Rules & Users', icon: Settings },
+    { to: '/users', label: 'Users & Roles', icon: UserCog },
+    { to: '/settings', label: 'Settings', icon: Settings },
   ],
   teacher: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -200,7 +202,7 @@ export default function Layout() {
       onClick={() => setSidebarOpen(false)}
       className={({ isActive }) => {
         const active = matchPrefix ? pathname.startsWith(matchPrefix) : isActive;
-        return `group flex items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition-all duration-150 ${
+        return `group flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-all duration-150 ${
           collapsed ? 'lg:justify-center lg:px-2.5' : ''
         } ${
           active
@@ -249,7 +251,7 @@ export default function Layout() {
 
       {/* Obsidian Dark Slate Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0b1120] text-slate-200 border-r border-slate-800/80 transition-all duration-200 lg:static lg:translate-x-0 no-print ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0b1120] text-slate-200 border-r border-slate-800/80 transition-all duration-200 lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:shrink-0 lg:translate-x-0 no-print ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'lg:w-[76px]' : 'w-[252px]'}`}
       >
@@ -265,11 +267,15 @@ export default function Layout() {
             className="flex min-w-0 items-center gap-3 text-left focus:outline-none group"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow transition group-hover:bg-blue-500">
-              <GraduationCap className="h-5 w-5" strokeWidth={2.2} />
+              {user?.institute?.logo ? (
+                <img src={user.institute.logo} alt="" className="h-full w-full rounded-xl bg-white object-contain" />
+              ) : (
+                <GraduationCap className="h-5 w-5" strokeWidth={2.2} />
+              )}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <h1 className="truncate text-[14.5px] font-extrabold uppercase tracking-tight text-white leading-tight">
+                <h1 className="line-clamp-2 text-[13px] font-extrabold uppercase tracking-tight text-white leading-tight">
                   {brand}
                 </h1>
                 <p className="truncate text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 leading-tight mt-0.5">
@@ -289,7 +295,7 @@ export default function Layout() {
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
           {navItems.map((item) => {
             if (!item.children) return renderLink(item);
             if (collapsed) return item.children.map(renderLink);
@@ -302,7 +308,7 @@ export default function Layout() {
                   type="button"
                   onClick={() => setOpenGroups((groups) => ({ ...groups, [item.label]: !open }))}
                   aria-expanded={open}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition hover:bg-white/[0.06] hover:text-slate-100 ${
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13.5px] font-medium transition hover:bg-white/[0.06] hover:text-slate-100 ${
                     active ? 'text-white' : 'text-slate-400'
                   }`}
                 >
@@ -516,7 +522,7 @@ export default function Layout() {
         </header>
 
         {/* Main Page Canvas */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-5">
           <div className="page-enter mx-auto max-w-[1400px]">
             <Outlet />
           </div>

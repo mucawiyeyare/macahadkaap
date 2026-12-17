@@ -14,6 +14,8 @@ const instituteSchema = new mongoose.Schema(
       unique: true,
       match: [/^[A-Z0-9]{2,8}$/, 'Code must be 2 to 8 letters or numbers'],
     },
+    // Small image stored inline as a data URL.
+    logo: { type: String, default: '' },
     address: { type: String, trim: true, default: '' },
     phone: { type: String, trim: true, default: '' },
     email: { type: String, trim: true, lowercase: true, default: '' },

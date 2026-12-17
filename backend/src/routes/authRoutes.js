@@ -185,6 +185,41 @@ router.post(
   })
 );
 
+// PUT /api/auth/users/:id  (change a user's details; staff can also switch role)
+router.put(
+  '/users/:id',
+  protect,
+  authorize('admin'),
+  [
+    body('fullName').trim().notEmpty().withMessage('Full name is required'),
+    body('email').isEmail().withMessage('Valid email is required'),
+    body('role').optional().isIn(['admin', 'accountant', 'teacher', 'student']).withMessage('Unknown role'),
+  ],
+  validateRequest,
+  asyncHandler(async (req, res) => {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+    const { fullName, email, phone, role } = req.body;
+
+    if (role && role !== user.role) {
+      // Teachers and students carry their own records, so their role is fixed.
+      const staff = ['admin', 'accountant'];
+      if (!staff.includes(user.role) || !staff.includes(role)) {
+        return res.status(400).json({ message: 'Only Admin and Accountant roles can be switched.' });
+      }
+      if (user._id.equals(req.user._id)) {
+        return res.status(400).json({ message: 'You cannot change your own role.' });
+      }
+      user.role = role;
+    }
+    user.fullName = fullName.trim();
+    user.email = email.toLowerCase().trim();
+    if (phone !== undefined) user.phone = String(phone).trim();
+    await user.save();
+    res.json(user.toSafeJSON());
+  })
+);
+
 // PUT /api/auth/users/:id/toggle-finance  (grant or remove the finance permission)
 router.put(
   '/users/:id/toggle-finance',

@@ -1,45 +1,122 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { Settings, Shield, Users, Save, KeyRound, Plus, Power, Wallet } from 'lucide-react';
+import { Save, Upload, Trash2, GraduationCap } from 'lucide-react';
 import api from '../services/api';
-import { PageHeader, Badge, SearchInput, Modal, LoadingSpinner, formatDate } from '../components/UI';
+import { useAuth } from '../context/AuthContext';
+import { PageHeader, LoadingSpinner } from '../components/UI';
 
-export default function SettingsPage() {
-  const [tab, setTab] = useState('rules');
+// Shrink the chosen picture so it stays small enough to store with the institute.
+const readLogo = (file) =>
+  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 256 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Not an image'));
+    };
+    img.src = url;
+  });
+
+function ProfileForm() {
+  const { user, refreshMe } = useAuth();
+  const [form, setForm] = useState(() => ({
+    name: user?.institute?.name || '',
+    phone: user?.institute?.phone || '',
+    address: user?.institute?.address || '',
+    logo: user?.institute?.logo || '',
+  }));
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  const chooseLogo = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const logo = await readLogo(file);
+      setForm((prev) => ({ ...prev, logo }));
+    } catch {
+      toast.error('Choose a PNG or JPG image');
+    }
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.put('/settings', form);
+      await refreshMe();
+      toast.success('Settings saved');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="card mb-6 space-y-5 p-6">
+      <h2 className="text-base font-bold text-slate-900">System Profile</h2>
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+          {form.logo ? (
+            <img src={form.logo} alt="Logo preview" className="h-full w-full object-contain" />
+          ) : (
+            <GraduationCap className="h-9 w-9 text-slate-400" />
+          )}
+        </div>
+        <label className="btn-secondary cursor-pointer">
+          <Upload className="h-4 w-4" /> Change logo
+          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseLogo} className="sr-only" />
+        </label>
+        {form.logo && (
+          <button type="button" onClick={() => setForm({ ...form, logo: '' })} className="btn-secondary">
+            <Trash2 className="h-4 w-4" /> Remove
+          </button>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className="label-text">Name of system *</span>
+          <input required maxLength={80} value={form.name} onChange={set('name')} className="input-field" />
+        </label>
+        <label className="block">
+          <span className="label-text">Phone number</span>
+          <input type="tel" maxLength={40} value={form.phone} onChange={set('phone')} className="input-field" />
+        </label>
+        <label className="block sm:col-span-2">
+          <span className="label-text">Address</span>
+          <input maxLength={200} value={form.address} onChange={set('address')} className="input-field" />
+        </label>
+      </div>
+      <div className="flex justify-end">
+        <button type="submit" disabled={saving} className="btn-primary">
+          <Save className="h-4 w-4" /> {saving ? 'Saving...' : 'Save Settings'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function GradingRules() {
   const [rule, setRule] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const [adminModal, setAdminModal] = useState(false);
-  const [adminForm, setAdminForm] = useState({ fullName: '', email: '', password: '', phone: '', role: 'admin' });
-  const [resetModal, setResetModal] = useState({ open: false, user: null, newPassword: '' });
-
-  const fetchAll = useCallback(async () => {
-    try {
-      const [rRes, uRes] = await Promise.all([
-        api.get('/grading-rules'),
-        api.get('/auth/users', {
-          params: {
-            role: roleFilter !== 'all' ? roleFilter : undefined,
-            search: search || undefined,
-          },
-        }),
-      ]);
-      setRule(rRes.data);
-      setUsers(uRes.data);
-    } catch {
-      toast.error('Failed to load settings');
-    } finally {
-      setLoading(false);
-    }
-  }, [roleFilter, search]);
-
   useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+    api
+      .get('/grading-rules')
+      .then(({ data }) => setRule(data))
+      .catch(() => toast.error('Failed to load grading rules'));
+  }, []);
 
   const updateGradeBand = (idx, field, value) => {
     setRule((prev) => {
@@ -66,90 +143,9 @@ export default function SettingsPage() {
     }
   };
 
-  const toggleUserStatus = async (u) => {
-    try {
-      await api.put(`/auth/users/${u._id}/toggle-status`);
-      toast.success(`Updated account status for ${u.fullName}`);
-      fetchAll();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update status');
-    }
-  };
-
-  const toggleFinance = async (u) => {
-    try {
-      const { data } = await api.put(`/auth/users/${u._id}/toggle-finance`);
-      toast.success(data.message);
-      fetchAll();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to change finance access');
-    }
-  };
-
-  const handleCreateAdmin = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post('/auth/users', { ...adminForm });
-      toast.success('New Administrator account created');
-      setAdminModal(false);
-      setAdminForm({ fullName: '', email: '', password: '', phone: '', role: 'admin' });
-      fetchAll();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to create admin');
-    }
-  };
-
-  const handleResetPassword = async (e) => {
-    e.preventDefault();
-    try {
-      await api.put(`/auth/users/${resetModal.user._id}/reset-password`, {
-        newPassword: resetModal.newPassword,
-      });
-      toast.success(`Password reset for ${resetModal.user.fullName}`);
-      setResetModal({ open: false, user: null, newPassword: '' });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to reset password');
-    }
-  };
+  if (!rule) return <LoadingSpinner />;
 
   return (
-    <div>
-      <PageHeader
-        title="System Rules & User Management"
-        subtitle="Configure grading scales, pass percentage, and manage portal accounts."
-        actions={
-          tab === 'users' && (
-            <button type="button" onClick={() => setAdminModal(true)} className="btn-primary">
-              <Plus className="h-4 w-4" /> Add Staff Account
-            </button>
-          )
-        }
-      />
-
-      <div className="mb-6 flex gap-2 border-b border-slate-200 pb-3">
-        <button
-          type="button"
-          onClick={() => setTab('rules')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${
-            tab === 'rules' ? 'bg-blue-600 text-white' : 'border border-slate-200 bg-white text-slate-600'
-          }`}
-        >
-          <Settings className="h-4 w-4" /> Grading & Promotion Rules
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('users')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${
-            tab === 'users' ? 'bg-blue-600 text-white' : 'border border-slate-200 bg-white text-slate-600'
-          }`}
-        >
-          <Users className="h-4 w-4" /> System Users ({users.length})
-        </button>
-      </div>
-
-      {loading ? (
-        <LoadingSpinner />
-      ) : tab === 'rules' && rule ? (
         <form onSubmit={saveRule} className="space-y-6">
           <div className="card p-6 space-y-5">
             <h2 className="text-base font-bold text-slate-900">Promotion & Examination Policy</h2>
@@ -290,202 +286,15 @@ export default function SettingsPage() {
             </div>
           </div>
         </form>
-      ) : (
-        <div className="space-y-4">
-          <div className="card p-4 flex flex-wrap gap-3">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Search users by name or email..."
-              className="flex-1 min-w-[220px]"
-            />
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="input-field w-40"
-            >
-              <option value="all">All Roles</option>
-              <option value="accountant">Accountant</option>
-              <option value="admin">Admin</option>
-              <option value="teacher">Teacher</option>
-              <option value="student">Student</option>
-            </select>
-          </div>
+  );
+}
 
-          <div className="card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3.5">User</th>
-                    <th className="px-5 py-3.5">Role</th>
-                    <th className="px-5 py-3.5">Status</th>
-                    <th className="px-5 py-3.5">Last Login</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {users.map((u) => (
-                    <tr key={u._id} className="hover:bg-blue-50/20">
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{u.fullName}</p>
-                        <p className="text-xs text-slate-500">{u.email}</p>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <Badge
-                          tone={u.role === 'admin' ? 'indigo' : u.role === 'teacher' ? 'blue' : 'slate'}
-                        >
-                          <Shield className="h-3 w-3" /> {u.role.toUpperCase()}
-                        </Badge>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <Badge tone={u.isActive ? 'emerald' : 'rose'}>
-                          {u.isActive ? 'Active' : 'Disabled'}
-                        </Badge>
-                      </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-500">{formatDate(u.lastLogin)}</td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex justify-end gap-1.5">
-                          {u.role === 'teacher' && (
-                            <button
-                              type="button"
-                              onClick={() => toggleFinance(u)}
-                              className={`rounded-lg p-2 ${
-                                u.permissions?.includes('finance')
-                                  ? 'bg-emerald-50 text-emerald-600'
-                                  : 'text-slate-400 hover:bg-slate-100'
-                              }`}
-                              title={u.permissions?.includes('finance') ? 'Remove finance access' : 'Grant finance access'}
-                            >
-                              <Wallet className="h-4 w-4" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setResetModal({ open: true, user: u, newPassword: '' })}
-                            className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
-                            title="Reset Password"
-                          >
-                            <KeyRound className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleUserStatus(u)}
-                            className={`rounded-lg p-2 ${
-                              u.isActive
-                                ? 'text-rose-500 hover:bg-rose-50'
-                                : 'text-emerald-600 hover:bg-emerald-50'
-                            }`}
-                            title={u.isActive ? 'Deactivate User' : 'Activate User'}
-                          >
-                            <Power className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Create Admin Modal */}
-      <Modal open={adminModal} onClose={() => setAdminModal(false)} title="Create Staff Account">
-        <form onSubmit={handleCreateAdmin} className="space-y-4">
-          <div>
-            <label className="label-text">Role *</label>
-            <select
-              value={adminForm.role}
-              onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })}
-              className="input-field"
-            >
-              <option value="admin">Admin</option>
-              <option value="accountant">Accountant (Finance only)</option>
-            </select>
-          </div>
-          <div>
-            <label className="label-text">Full Name *</label>
-            <input
-              required
-              value={adminForm.fullName}
-              onChange={(e) => setAdminForm({ ...adminForm, fullName: e.target.value })}
-              className="input-field"
-            />
-          </div>
-          <div>
-            <label className="label-text">Email *</label>
-            <input
-              type="email"
-              required
-              value={adminForm.email}
-              onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
-              className="input-field"
-            />
-          </div>
-          <div>
-            <label className="label-text">Password *</label>
-            <input
-              type="password"
-              minLength={6}
-              required
-              value={adminForm.password}
-              onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
-              className="input-field"
-            />
-          </div>
-          <div>
-            <label className="label-text">Phone</label>
-            <input
-              value={adminForm.phone}
-              onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
-              className="input-field"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setAdminModal(false)} className="btn-secondary">
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary">
-              Create Account
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Reset Password Modal */}
-      <Modal
-        open={resetModal.open}
-        onClose={() => setResetModal({ open: false, user: null, newPassword: '' })}
-        title={`Reset Password — ${resetModal.user?.fullName}`}
-      >
-        <form onSubmit={handleResetPassword} className="space-y-4">
-          <div>
-            <label className="label-text">New Password (min 6 chars) *</label>
-            <input
-              type="password"
-              minLength={6}
-              required
-              value={resetModal.newPassword}
-              onChange={(e) => setResetModal((p) => ({ ...p, newPassword: e.target.value }))}
-              className="input-field"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setResetModal({ open: false, user: null, newPassword: '' })}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary">
-              Reset Password
-            </button>
-          </div>
-        </form>
-      </Modal>
+export default function SettingsPage() {
+  return (
+    <div>
+      <PageHeader title="Settings" subtitle="Logo, name, contact details, and grading & promotion rules." />
+      <ProfileForm />
+      <GradingRules />
     </div>
   );
 }

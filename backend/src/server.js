@@ -23,6 +23,7 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import classSubjectRoutes from './routes/classSubjectRoutes.js';
 import financeRoutes from './routes/financeRoutes.js';
 import { migrateLegacyFeeRecords } from './services/financeService.js';
+import settingsRoutes from './routes/settingsRoutes.js';
 import instituteRoutes from './routes/instituteRoutes.js';
 import Institute from './models/Institute.js';
 import { bootstrapTenancy } from './tenant/bootstrap.js';
@@ -76,6 +77,7 @@ app.get('/api/health', (_req, res) => {
 
 // Mount API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/settings', settingsRoutes);
 app.use('/api/institutes', instituteRoutes);
 app.use('/api/academic-years', academicYearRoutes);
 app.use('/api/classes', classRoutes);

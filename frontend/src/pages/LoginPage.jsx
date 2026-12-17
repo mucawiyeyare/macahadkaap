@@ -24,7 +24,25 @@ const FEATURES = [
   { icon: CalendarCheck, title: 'Easy Tracking', text: 'Attendance, exams & fees online' },
 ];
 
+const savedBrand = () => {
+  try {
+    return JSON.parse(localStorage.getItem('mk_brand')) || {};
+  } catch {
+    return {};
+  }
+};
+
+function BrandMark({ logo, className }) {
+  return logo ? (
+    <img src={logo} alt="" className={`${className} object-contain`} />
+  ) : (
+    <GraduationCap className={`${className} text-sky-600`} strokeWidth={1.8} />
+  );
+}
+
 export default function LoginPage() {
+  const [brand] = useState(savedBrand);
+  const brandName = brand.name || 'MACHADKAAB';
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -78,9 +96,9 @@ export default function LoginPage() {
         />
 
         <div className="relative z-10 flex items-center gap-4">
-          <GraduationCap className="h-12 w-12 text-sky-600" strokeWidth={1.8} />
+          <BrandMark logo={brand.logo} className="h-12 w-12" />
           <div>
-            <h1 className="text-3xl font-extrabold leading-none tracking-tight text-blue-600">MACHADKAAB</h1>
+            <h1 className="text-3xl font-extrabold leading-none tracking-tight text-blue-600">{brandName}</h1>
             <p className="mt-1.5 text-sm text-slate-500">Seeking Knowledge, Building Tomorrow</p>
           </div>
         </div>
@@ -129,8 +147,8 @@ export default function LoginPage() {
       {/* Right sign-in panel */}
       <section className="flex min-h-screen flex-col items-center justify-center px-5 py-10 sm:px-8">
         <div className="mb-7 flex items-center gap-3 lg:hidden">
-          <GraduationCap className="h-10 w-10 text-sky-600" />
-          <h1 className="text-2xl font-extrabold tracking-tight text-blue-600">MACHADKAAB</h1>
+          <BrandMark logo={brand.logo} className="h-10 w-10" />
+          <h1 className="text-2xl font-extrabold tracking-tight text-blue-600">{brandName}</h1>
         </div>
 
         <div className="w-full max-w-[568px] animate-pop-in rounded-3xl bg-white p-7 shadow-soft sm:p-10">
@@ -227,7 +245,7 @@ export default function LoginPage() {
           </button>
 
           <p className="mt-7 text-center text-sm text-slate-500">
-            © {new Date().getFullYear()} MachadKaab Institute Management System. All rights reserved.
+            © {new Date().getFullYear()} {brand.name || 'MachadKaab Institute Management System'}. All rights reserved.
           </p>
         </div>
       </section>

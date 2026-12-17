@@ -131,7 +131,7 @@ function SparklineKpiCard({
             }
           : undefined
       }
-      className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-blue-200/80 hover:shadow-card-hover flex flex-col justify-between ${
+      className={`rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-blue-200/80 hover:shadow-card-hover flex flex-col justify-between ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
@@ -154,7 +154,7 @@ function SparklineKpiCard({
         </div>
       </div>
 
-      <div className="mt-4 h-7 w-full overflow-hidden">
+      <div className="mt-2 h-5 w-full overflow-hidden">
         <svg
           viewBox="0 0 200 32"
           preserveAspectRatio="none"
@@ -211,7 +211,7 @@ function DashboardHeaderBar({ fullName, subtitle, quickActions = [] }) {
   }, []);
 
   return (
-    <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-5 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-card sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <div>
         <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900">
           Dashboard
@@ -263,6 +263,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showInsights, setShowInsights] = useState(false);
   const [adminChartTab, setAdminChartTab] = useState('revenue');
 
   useEffect(() => {
@@ -344,7 +345,7 @@ export default function DashboardPage() {
         />
 
         {/* Top 4 Sparkline KPI Cards */}
-        <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <SparklineKpiCard
             icon={Users}
             label="Total Students"
@@ -396,7 +397,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Middle Hero 3-Column Bento Row */}
-        <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Left: Upcoming Examinations / Activity List */}
           <div className="card flex flex-col p-5 lg:col-span-4">
             <div className="mb-4 flex items-center justify-between">
@@ -412,14 +413,14 @@ export default function DashboardPage() {
 
             {(data.upcomingExams || []).length > 0 ? (
               <div className="divide-y divide-slate-100/90">
-                {(data.upcomingExams || []).slice(0, 5).map((ex) => {
+                {(data.upcomingExams || []).slice(0, 4).map((ex) => {
                   const initial = (ex.subject?.name || ex.title || 'E').charAt(0).toUpperCase();
                   const isFinal = ex.type === 'final';
                   return (
                     <div
                       key={ex._id}
                       onClick={() => navigate('/exams')}
-                      className="flex cursor-pointer items-center justify-between gap-3 py-3 first:pt-1 last:pb-0 transition hover:bg-slate-50/70 rounded-xl px-1 -mx-1"
+                      className="flex cursor-pointer items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 transition hover:bg-slate-50/70 rounded-xl px-1 -mx-1"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="w-12 shrink-0 font-mono text-[11.5px] font-medium text-slate-400">
@@ -456,7 +457,7 @@ export default function DashboardPage() {
                   <div
                     key={a._id}
                     onClick={() => navigate('/announcements')}
-                    className="flex cursor-pointer items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
+                    className="flex cursor-pointer items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eef4ff] text-[#1d5ce0]">
@@ -527,7 +528,7 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <div className="mt-auto h-[230px] w-full">
+            <div className="mt-auto h-[180px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={heroSeries} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
                   <defs>
@@ -579,7 +580,7 @@ export default function DashboardPage() {
           <div className="card flex flex-col justify-between p-5 lg:col-span-3">
             <h2 className="text-[16px] font-bold text-slate-900">Student Overview</h2>
 
-            <div className="relative mx-auto my-2 flex h-[200px] w-[200px] items-center justify-center">
+            <div className="relative mx-auto my-1 flex h-[160px] w-[160px] items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -588,8 +589,8 @@ export default function DashboardPage() {
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={64}
-                    outerRadius={86}
+                    innerRadius={52}
+                    outerRadius={72}
                     startAngle={90}
                     endAngle={-270}
                     paddingAngle={fallbackDonut.length > 1 ? 2 : 0}
@@ -629,174 +630,190 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Secondary Academic Insights Row */}
-        <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="card p-5 lg:col-span-7">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[15.5px] font-bold text-slate-900">
-                  Mustawa Academic Performance
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Average examination score and pass rate by mustawa (%)
-                </p>
-              </div>
-              <div className="flex items-center gap-3 text-[11.5px] font-medium text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#1d5ce0]" /> Avg Score
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#10b981]" /> Pass Rate
-                </span>
-              </div>
-            </div>
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.classPerformance} barGap={6}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11.5, fill: '#64748b' }}
-                  />
-                  <YAxis
-                    domain={[0, 100]}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                    tickFormatter={(v) => `${v}%`}
-                  />
-                  <Tooltip content={<DarkChartTooltip suffix="%" />} />
-                  <Bar
-                    dataKey="avgScore"
-                    name="Avg Score"
-                    fill="#1d5ce0"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={28}
-                  />
-                  <Bar
-                    dataKey="passRate"
-                    name="Pass Rate"
-                    fill="#10b981"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={28}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="card p-5 lg:col-span-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[15.5px] font-bold text-slate-900">Grade Distribution</h2>
-                <p className="text-xs text-slate-400">Recorded examination results by grade</p>
-              </div>
-              <span className="rounded-lg bg-[#eef4ff] px-2.5 py-1 text-[11px] font-semibold text-[#1d5ce0]">
-                {kpis.promotionPassRate}% Pass
-              </span>
-            </div>
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.gradeDistribution}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis
-                    dataKey="grade"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 12, fill: '#64748b' }}
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                  />
-                  <Tooltip content={<DarkChartTooltip suffix=" results" />} />
-                  <Bar
-                    dataKey="count"
-                    name="Results"
-                    fill="#6366f1"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={34}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShowInsights((open) => !open)}
+            aria-expanded={showInsights}
+            className="btn-secondary !py-2 text-xs"
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform ${showInsights ? 'rotate-180' : ''}`} />
+            {showInsights ? 'Hide insights' : 'Show more insights'}
+          </button>
         </div>
 
-        {/* Bottom Announcements & Subject Performance */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="card p-5 lg:col-span-7">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[15.5px] font-bold text-slate-900">
-                  Subject Average Performance
-                </h2>
-                <p className="text-xs text-slate-400">Institute-wide mean score across subjects</p>
-              </div>
-            </div>
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.subjectPerformance}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
-                  />
-                  <YAxis
-                    domain={[0, 100]}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                    tickFormatter={(v) => `${v}%`}
-                  />
-                  <Tooltip content={<DarkChartTooltip suffix="%" />} />
-                  <Bar
-                    dataKey="avgScore"
-                    name="Mean Score"
-                    fill="#2563eb"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={36}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="card p-5 lg:col-span-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[15.5px] font-bold text-slate-900">Recent Announcements</h2>
-              <button
-                type="button"
-                onClick={() => navigate('/announcements')}
-                className="text-[13px] font-semibold text-[#1552cc] hover:underline"
-              >
-                View all
-              </button>
-            </div>
-            <div className="space-y-3">
-              {(data.recentAnnouncements || []).slice(0, 4).map((a) => (
-                <div
-                  key={a._id}
-                  onClick={() => navigate('/announcements')}
-                  className="cursor-pointer rounded-xl border border-slate-100 bg-[#f8fafc]/80 p-3.5 transition hover:border-blue-200 hover:bg-blue-50/30"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[13.5px] font-bold text-slate-800">{a.title}</p>
-                    <span className="shrink-0 rounded-lg bg-[#eef4ff] px-2 py-0.5 text-[10.5px] font-semibold capitalize text-[#1d5ce0]">
-                      {a.type}
+        {showInsights && (
+          <div className="mt-4">
+            {/* Secondary Academic Insights Row */}
+            <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="card p-5 lg:col-span-7">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-[15.5px] font-bold text-slate-900">
+                      Mustawa Academic Performance
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Average examination score and pass rate by mustawa (%)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11.5px] font-medium text-slate-500">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#1d5ce0]" /> Avg Score
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#10b981]" /> Pass Rate
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-slate-500">{a.message}</p>
                 </div>
-              ))}
+                <div className="h-60">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.classPerformance} barGap={6}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <XAxis
+                        dataKey="name"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11.5, fill: '#64748b' }}
+                      />
+                      <YAxis
+                        domain={[0, 100]}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: '#94a3b8' }}
+                        tickFormatter={(v) => `${v}%`}
+                      />
+                      <Tooltip content={<DarkChartTooltip suffix="%" />} />
+                      <Bar
+                        dataKey="avgScore"
+                        name="Avg Score"
+                        fill="#1d5ce0"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={28}
+                      />
+                      <Bar
+                        dataKey="passRate"
+                        name="Pass Rate"
+                        fill="#10b981"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={28}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="card p-5 lg:col-span-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-[15.5px] font-bold text-slate-900">Grade Distribution</h2>
+                    <p className="text-xs text-slate-400">Recorded examination results by grade</p>
+                  </div>
+                  <span className="rounded-lg bg-[#eef4ff] px-2.5 py-1 text-[11px] font-semibold text-[#1d5ce0]">
+                    {kpis.promotionPassRate}% Pass
+                  </span>
+                </div>
+                <div className="h-60">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.gradeDistribution}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <XAxis
+                        dataKey="grade"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 12, fill: '#64748b' }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: '#94a3b8' }}
+                      />
+                      <Tooltip content={<DarkChartTooltip suffix=" results" />} />
+                      <Bar
+                        dataKey="count"
+                        name="Results"
+                        fill="#6366f1"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={34}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Announcements & Subject Performance */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="card p-5 lg:col-span-7">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-[15.5px] font-bold text-slate-900">
+                      Subject Average Performance
+                    </h2>
+                    <p className="text-xs text-slate-400">Institute-wide mean score across subjects</p>
+                  </div>
+                </div>
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.subjectPerformance}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <XAxis
+                        dataKey="name"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: '#64748b' }}
+                      />
+                      <YAxis
+                        domain={[0, 100]}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: '#94a3b8' }}
+                        tickFormatter={(v) => `${v}%`}
+                      />
+                      <Tooltip content={<DarkChartTooltip suffix="%" />} />
+                      <Bar
+                        dataKey="avgScore"
+                        name="Mean Score"
+                        fill="#2563eb"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={36}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="card p-5 lg:col-span-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-[15.5px] font-bold text-slate-900">Recent Announcements</h2>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/announcements')}
+                    className="text-[13px] font-semibold text-[#1552cc] hover:underline"
+                  >
+                    View all
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {(data.recentAnnouncements || []).slice(0, 4).map((a) => (
+                    <div
+                      key={a._id}
+                      onClick={() => navigate('/announcements')}
+                      className="cursor-pointer rounded-xl border border-slate-100 bg-[#f8fafc]/80 p-3.5 transition hover:border-blue-200 hover:bg-blue-50/30"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-[13.5px] font-bold text-slate-800">{a.title}</p>
+                        <span className="shrink-0 rounded-lg bg-[#eef4ff] px-2 py-0.5 text-[10.5px] font-semibold capitalize text-[#1d5ce0]">
+                          {a.type}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-500">{a.message}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     );
   }
