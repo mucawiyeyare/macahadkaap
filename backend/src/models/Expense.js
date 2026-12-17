@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { INSTITUTE_ID, EXPENSE_CATEGORIES } from '../constants/finance.js';
+import tenantPlugin from '../tenant/plugin.js';
+import { EXPENSE_CATEGORIES } from '../constants/finance.js';
 
 const ref = (name, required = false) => ({
   type: mongoose.Schema.Types.ObjectId,
@@ -10,7 +11,6 @@ const ref = (name, required = false) => ({
 
 const schema = new mongoose.Schema(
   {
-    instituteId: { type: String, default: INSTITUTE_ID, index: true },
     title: { type: String, required: true, trim: true },
     category: { type: String, enum: EXPENSE_CATEGORIES, default: 'Utilities' },
     amount: { type: Number, required: true, min: 0.01 },
@@ -21,5 +21,7 @@ const schema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+schema.plugin(tenantPlugin);
 
 export default mongoose.model('Expense', schema);

@@ -2,6 +2,8 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import Teacher from '../models/Teacher.js';
 import Student from '../models/Student.js';
+import Institute from '../models/Institute.js';
+import { enterTenant, runUnscoped, runWithTenant } from '../tenant/context.js';
 
 export const protect = async (req, res, next) => {
   try {
@@ -15,7 +17,7 @@ export const protect = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'machadkaab_ims_jwt_secret_key_2026_secure');
-    const user = await User.findById(decoded.id);
+    const user = await runUnscoped(() => User.findById(decoded.id));
 
     if (!user) {
       return res.status(401).json({ message: 'User account no longer exists.' });
@@ -27,26 +29,42 @@ export const protect = async (req, res, next) => {
 
     req.user = user;
 
+    // The super admin belongs to no institute and can only manage institutes.
+    if (user.role === 'super_admin') {
+      if (!/^\/api\/(auth\/(me|profile|change-password)|institutes)(\/|\?|$)/.test(req.originalUrl)) {
+        return res.status(403).json({ message: 'Sign in with an institute account to use this.' });
+      }
+      return next();
+    }
+
+    const institute = await Institute.findById(user.institute);
+    if (!institute?.isActive) {
+      return res.status(403).json({ message: 'Your institute is not active. Contact the system owner.' });
+    }
+    req.institute = institute;
+
     // Accountants only work with money: keep them out of the academic APIs, many of
     // which treat any non-student, non-teacher account as an administrator.
     if (user.role === 'accountant' && !/^\/api\/(auth|institute\/finance)(\/|\?|$)/.test(req.originalUrl)) {
       return res.status(403).json({ message: 'Accountant accounts can only access Finance.' });
     }
 
-    if (user.role === 'teacher') {
-      req.teacher = await Teacher.findOne({ user: user._id })
-        .populate('assignedClassIds', 'name code level isFinalClass')
-        .populate('assignedSubjectIds', 'name code')
-        .populate('assignments.class', 'name code level isFinalClass')
-        .populate('assignments.subject', 'name code')
-        .populate('assignments.academicYear', 'name isCurrent');
-    } else if (user.role === 'student') {
-      req.student = await Student.findOne({ user: user._id })
-        .populate('currentClass', 'name code level isFinalClass tuitionFee')
-        .populate('currentAcademicYear', 'name isCurrent status');
-    }
+    await runWithTenant(institute, async () => {
+      if (user.role === 'teacher') {
+        req.teacher = await Teacher.findOne({ user: user._id })
+          .populate('assignedClassIds', 'name code level isFinalClass')
+          .populate('assignedSubjectIds', 'name code')
+          .populate('assignments.class', 'name code level isFinalClass')
+          .populate('assignments.subject', 'name code')
+          .populate('assignments.academicYear', 'name isCurrent');
+      } else if (user.role === 'student') {
+        req.student = await Student.findOne({ user: user._id })
+          .populate('currentClass', 'name code level isFinalClass tuitionFee')
+          .populate('currentAcademicYear', 'name isCurrent status');
+      }
+    });
 
-    next();
+    enterTenant(institute, next);
   } catch (error) {
     return res.status(401).json({ message: 'Invalid or expired authentication token.' });
   }

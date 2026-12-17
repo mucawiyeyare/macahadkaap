@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 import bcrypt from 'bcryptjs';
 
 const userSchema = new mongoose.Schema(
@@ -25,7 +26,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'accountant', 'teacher', 'student'],
+      enum: ['super_admin', 'admin', 'accountant', 'teacher', 'student'],
       required: true,
     },
     // Extra grants on top of the role, e.g. 'finance'.
@@ -63,6 +64,8 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
   delete obj.password;
   return obj;
 };
+
+userSchema.plugin(tenantPlugin);
 
 const User = mongoose.model('User', userSchema);
 export default User;

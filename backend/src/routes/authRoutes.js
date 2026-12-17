@@ -4,6 +4,8 @@ import { body } from 'express-validator';
 import User from '../models/User.js';
 import Teacher from '../models/Teacher.js';
 import Student from '../models/Student.js';
+import Institute from '../models/Institute.js';
+import { runUnscoped, runWithTenant } from '../tenant/context.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { asyncHandler, validateRequest } from '../middleware/errorHandler.js';
 
@@ -26,7 +28,7 @@ router.post(
   validateRequest,
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+    const user = await runUnscoped(() => User.findOne({ email: email.toLowerCase().trim() }).select('+password'));
 
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ message: 'Invalid email or password.' });
@@ -36,26 +38,38 @@ router.post(
       return res.status(403).json({ message: 'Your account is deactivated. Please contact Admin.' });
     }
 
+    let institute = null;
+    if (user.role !== 'super_admin') {
+      institute = await Institute.findById(user.institute);
+      if (!institute?.isActive) {
+        return res.status(403).json({ message: 'Your institute is not active. Contact the system owner.' });
+      }
+    }
+
     user.lastLogin = new Date();
-    await user.save({ validateBeforeSave: false });
+    await runUnscoped(() => user.save({ validateBeforeSave: false }));
 
     let profile = null;
     if (user.role === 'teacher') {
-      profile = await Teacher.findOne({ user: user._id })
-        .populate('assignments.class', 'name code level isFinalClass')
-        .populate('assignments.subject', 'name code')
-        .populate('assignments.academicYear', 'name isCurrent');
+      profile = await runWithTenant(institute, () =>
+        Teacher.findOne({ user: user._id })
+          .populate('assignments.class', 'name code level isFinalClass')
+          .populate('assignments.subject', 'name code')
+          .populate('assignments.academicYear', 'name isCurrent')
+      );
     } else if (user.role === 'student') {
-      profile = await Student.findOne({ user: user._id })
-        .populate('currentClass', 'name code level isFinalClass tuitionFee')
-        .populate('currentAcademicYear', 'name isCurrent status');
+      profile = await runWithTenant(institute, () =>
+        Student.findOne({ user: user._id })
+          .populate('currentClass', 'name code level isFinalClass tuitionFee')
+          .populate('currentAcademicYear', 'name isCurrent status')
+      );
     }
 
     const token = signToken(user._id);
 
     res.json({
       token,
-      user: user.toSafeJSON(),
+      user: { ...user.toSafeJSON(), institute },
       profile,
     });
   })
@@ -74,7 +88,7 @@ router.get(
         : null;
 
     res.json({
-      user: req.user.toSafeJSON(),
+      user: { ...req.user.toSafeJSON(), institute: req.institute || null },
       profile,
     });
   })
@@ -90,8 +104,11 @@ router.put(
     const { fullName, phone } = req.body;
     if (fullName !== undefined) req.user.fullName = fullName.trim();
     if (phone !== undefined) req.user.phone = phone.trim();
-    await req.user.save();
-    res.json({ message: 'Profile updated successfully', user: req.user.toSafeJSON() });
+    await (req.institute ? req.user.save() : runUnscoped(() => req.user.save()));
+    res.json({
+      message: 'Profile updated successfully',
+      user: { ...req.user.toSafeJSON(), institute: req.institute || null },
+    });
   })
 );
 
@@ -108,13 +125,14 @@ router.put(
   validateRequest,
   asyncHandler(async (req, res) => {
     const { currentPassword, newPassword } = req.body;
-    const user = await User.findById(req.user._id).select('+password');
+    // Scoped by the signed-in user's own id, so safe without an institute filter.
+    const user = await runUnscoped(() => User.findById(req.user._id).select('+password'));
     const isMatch = await user.comparePassword(currentPassword);
     if (!isMatch) {
       return res.status(400).json({ message: 'Current password is incorrect.' });
     }
     user.password = newPassword;
-    await user.save();
+    await runUnscoped(() => user.save());
     res.json({ message: 'Password updated successfully.' });
   })
 );

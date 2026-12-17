@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 import { EXAM_TYPES } from '../constants/examTypes.js';
 
 const resultSchema = new mongoose.Schema(
@@ -74,6 +75,8 @@ const resultSchema = new mongoose.Schema(
 
 resultSchema.index({ examination: 1, student: 1 }, { unique: true });
 resultSchema.index({ student: 1, academicYear: 1, class: 1 });
+
+resultSchema.plugin(tenantPlugin);
 
 const Result = mongoose.model('Result', resultSchema);
 export default Result;

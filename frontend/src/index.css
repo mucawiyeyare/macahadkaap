@@ -105,6 +105,12 @@ main select.input-field {
   font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
 }
 
+/* Wide tables scroll sideways on phones instead of squeezing every cell */
+@media screen and (max-width: 640px) {
+  main table:not(.stack-table) th,
+  main table:not(.stack-table) td { white-space: nowrap; }
+}
+
 /* Finance tables become stacked cards on phones */
 @media screen and (max-width: 640px) {
   .stack-table thead { display: none; }

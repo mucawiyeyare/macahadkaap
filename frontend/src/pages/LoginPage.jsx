@@ -2,41 +2,26 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  Mail,
+  User,
+  Users,
   Lock,
   Eye,
   EyeOff,
   LogIn,
-  ClipboardCheck,
-  CreditCard,
+  BookOpen,
+  Award,
+  CalendarCheck,
   GraduationCap,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import booksPhoto from '../assets/login-books.jpg';
 
-const DEMO_ACCOUNTS = [
-  { role: 'Admin', email: 'admin@machadkaab.edu', password: 'Password123!' },
-  { role: 'Teacher', email: 'teacher@machadkaab.edu', password: 'Password123!' },
-  { role: 'Student', email: 'student@machadkaab.edu', password: 'Password123!' },
-  { role: 'Graduate', email: 'maryam@machadkaab.edu', password: 'Password123!' },
-];
+const DEMO_ADMIN = { email: 'admin@machadkaab.edu', password: 'Password123!' };
 
 const FEATURES = [
-  {
-    icon: ClipboardCheck,
-    title: 'Smart Exams & Auto-Promotion',
-    text: 'Automated grading, report cards, Mustawa progression & certificates.',
-  },
-  {
-    icon: CreditCard,
-    title: 'Student Fees, Receipts & Payroll',
-    text: 'Instant official receipts, expenses tracking, and financial reports.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Role-Based Institute Portals',
-    text: 'Dedicated workspaces for Admin, Teachers, Accountants, and Students.',
-  },
+  { icon: BookOpen, title: 'Quality Education', text: 'For a stronger foundation' },
+  { icon: Award, title: 'Qualified Teachers', text: 'Experienced & caring staff' },
+  { icon: CalendarCheck, title: 'Easy Tracking', text: 'Attendance, exams & fees online' },
 ];
 
 export default function LoginPage() {
@@ -76,106 +61,91 @@ export default function LoginPage() {
     }
   };
 
-  const quickFill = (acct) => {
-    setEmail(acct.email);
-    setPassword(acct.password);
-    toast.success(`${acct.role} credentials filled — click Sign In`, {
-      id: 'demo-fill',
-      duration: 2400,
-    });
+  const fillAdmin = () => {
+    setEmail(DEMO_ADMIN.email);
+    setPassword(DEMO_ADMIN.password);
+    toast.success('Admin credentials filled. Click Login', { id: 'demo-fill', duration: 2400 });
   };
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#f6f8fc]">
-      {/* Left Obsidian Dark Slate Brand Panel */}
-      <section className="relative hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between overflow-hidden bg-[#0b1120] px-10 py-10 text-white">
-        {/* Subtle Blue Radial Ambient Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl"
+    <div className="grid min-h-screen w-full grid-cols-1 bg-[#f4f7fd] lg:grid-cols-2">
+      {/* Left education panel */}
+      <section className="relative hidden flex-col overflow-hidden bg-[#eef5ff] px-10 pb-28 pt-10 lg:flex xl:px-16">
+        <img
+          src={booksPhoto}
+          alt="Stack of books"
+          className="absolute bottom-16 right-0 h-[62%] w-[66%] object-cover object-center [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent_8%,black_55%),linear-gradient(to_bottom,transparent,black_25%)]"
         />
 
-        {/* Brand Mark */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow">
-            <GraduationCap className="h-6 w-6" strokeWidth={2.2} />
-          </div>
+        <div className="relative z-10 flex items-center gap-4">
+          <GraduationCap className="h-12 w-12 text-sky-600" strokeWidth={1.8} />
           <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-white leading-none">MACHADKAAB</h1>
-            <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-              Institute Management
+            <h1 className="text-3xl font-extrabold leading-none tracking-tight text-blue-600">MACHADKAAB</h1>
+            <p className="mt-1.5 text-sm text-slate-500">Seeking Knowledge, Building Tomorrow</p>
+          </div>
+        </div>
+
+        <div className="relative z-10 my-auto pt-10">
+          <h2 className="text-4xl font-extrabold leading-[1.15] tracking-tight text-slate-900 xl:text-5xl">
+            Your Education
+            <br />
+            Our Priority
+          </h2>
+          <p className="mt-5 max-w-[19rem] text-base 2xl:max-w-md leading-relaxed text-slate-600 xl:text-lg">
+            We provide quality learning with care, discipline and dedicated teachers.
+          </p>
+
+          <ul className="mt-8 space-y-4">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex items-center gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-blue-100/70 text-blue-600">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-base font-bold text-slate-800">{title}</p>
+                  <p className="text-sm text-slate-500">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Wave footer */}
+        <div className="absolute inset-x-0 bottom-0 z-10">
+          <svg aria-hidden="true" viewBox="0 0 1000 60" preserveAspectRatio="none" className="block h-14 w-full">
+            <path d="M0 22 C200 -8 420 12 620 24 S880 24 1000 6 V60 H0 Z" fill="#7dd3fc" opacity="0.75" />
+            <path d="M0 45 C180 18 420 34 640 46 S880 50 1000 34 V60 H0 Z" fill="#0284c7" />
+          </svg>
+          <div className="flex items-center gap-3 bg-[#0284c7] px-10 pb-4 pt-1 text-white xl:px-16">
+            <BookOpen className="h-5 w-5" />
+            <p className="text-sm leading-tight">
+              <span className="block font-bold">Better Education</span>
+              <span className="italic text-sky-100">for a Brighter Future</span>
             </p>
           </div>
         </div>
-
-        {/* Center Headline & Feature Cards */}
-        <div className="relative z-10 my-auto py-10">
-          <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-            All-in-One Academic &amp; Finance Platform
-          </span>
-          <h2 className="mt-5 text-4xl font-extrabold leading-[1.15] tracking-tight text-white">
-            Modern Institute Management, Simplified.
-          </h2>
-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
-            Manage students, teachers, examinations, attendance, fees, and financial reports from one unified workspace.
-          </p>
-
-          <div className="mt-8 space-y-3">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div
-                key={title}
-                className="flex items-start gap-3.5 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-4 backdrop-blur-sm"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600/15 text-blue-400 ring-1 ring-blue-500/25">
-                  <Icon className="h-5 w-5" strokeWidth={1.9} />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-100">{title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <p className="relative z-10 text-xs text-slate-500">
-          © {new Date().getFullYear()} MachadKaab Institute Management System.
-        </p>
       </section>
 
-      {/* Right Sign-In Panel */}
-      <section className="lg:col-span-7 xl:col-span-7 flex min-h-screen flex-col items-center justify-center px-5 py-10 sm:px-8">
-        {/* Mobile Brand Header */}
+      {/* Right sign-in panel */}
+      <section className="flex min-h-screen flex-col items-center justify-center px-5 py-10 sm:px-8">
         <div className="mb-7 flex items-center gap-3 lg:hidden">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow">
-            <GraduationCap className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-900 leading-none">MACHADKAAB</h1>
-            <p className="mt-0.5 text-[11px] font-semibold text-slate-500">Institute Management System</p>
-          </div>
+          <GraduationCap className="h-10 w-10 text-sky-600" />
+          <h1 className="text-2xl font-extrabold tracking-tight text-blue-600">MACHADKAAB</h1>
         </div>
 
-        {/* Crisp White Login Card */}
-        <div className="w-full max-w-[440px] animate-pop-in rounded-3xl border border-slate-200/80 bg-white p-7 shadow-elevated sm:p-10">
-          <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">Sign in to your account</h2>
-            <p className="mt-1.5 text-sm text-slate-500">Enter your credentials to access your portal.</p>
+        <div className="w-full max-w-[568px] animate-pop-in rounded-3xl bg-white p-7 shadow-soft sm:p-10">
+          <div className="text-center">
+            <h2 className="text-3xl font-extrabold tracking-tight text-blue-950">Welcome Back!</h2>
+            <p className="mt-2 text-base text-slate-500">Login to your account to continue</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
             <div>
-              <label htmlFor="email" className="label-text">
-                Email Address
+              <label htmlFor="email" className="mb-2 block text-base font-semibold text-slate-800">
+                Email
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                 <input
                   id="email"
                   type="email"
@@ -183,18 +153,18 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@machadkaab.edu"
-                  className="input-field pl-10"
+                  placeholder="Enter your email"
+                  className="input-field py-3.5 pl-12 text-base"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="password" className="label-text">
+              <label htmlFor="password" className="mb-2 block text-base font-semibold text-slate-800">
                 Password
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
@@ -203,7 +173,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="input-field pl-10 pr-10"
+                  className="input-field px-12 py-3.5 text-base"
                 />
                 <button
                   type="button"
@@ -211,18 +181,18 @@ export default function LoginPage() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-600"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-0.5">
-              <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-slate-600">
+            <div className="flex items-center justify-between">
+              <label className="inline-flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600 sm:text-base">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span>Remember me</span>
               </label>
@@ -233,40 +203,32 @@ export default function LoginPage() {
                     id: 'forgot-password',
                   })
                 }
-                className="text-xs font-bold text-blue-600 transition hover:text-blue-700 hover:underline"
+                className="text-sm font-semibold text-blue-700 hover:underline sm:text-base"
               >
                 Forgot Password?
               </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary mt-2 w-full py-3"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-3.5 text-lg">
+              <LogIn className="h-5 w-5" />
+              <span>{submitting ? 'Signing in...' : 'Login'}</span>
             </button>
           </form>
 
-          {/* Quick Demo Accounts */}
-          <div className="mt-7 border-t border-slate-100 pt-5">
-            <p className="mb-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Quick Demo Access
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {DEMO_ACCOUNTS.map((acct) => (
-                <button
-                  key={acct.role}
-                  type="button"
-                  onClick={() => quickFill(acct)}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-                >
-                  {acct.role}
-                </button>
-              ))}
-            </div>
+          <div className="my-6 flex items-center gap-4 text-sm text-slate-400">
+            <span className="h-px flex-1 bg-slate-100" />
+            or
+            <span className="h-px flex-1 bg-slate-100" />
           </div>
+
+          <button type="button" onClick={fillAdmin} className="btn-secondary w-full py-3.5 text-base text-blue-900">
+            <Users className="h-5 w-5" />
+            Login as Admin
+          </button>
+
+          <p className="mt-7 text-center text-sm text-slate-500">
+            © {new Date().getFullYear()} MachadKaab Institute Management System. All rights reserved.
+          </p>
         </div>
       </section>
     </div>

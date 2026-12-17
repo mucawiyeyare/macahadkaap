@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { INSTITUTE_ID } from '../constants/finance.js';
+import tenantPlugin from '../tenant/plugin.js';
 
 const ref = (name, required = false) => ({
   type: mongoose.Schema.Types.ObjectId,
@@ -10,9 +10,8 @@ const ref = (name, required = false) => ({
 
 const schema = new mongoose.Schema(
   {
-    instituteId: { type: String, default: INSTITUTE_ID, index: true },
     studentId: ref('Student', true),
-    invoiceNumber: { type: String, required: true, unique: true },
+    invoiceNumber: { type: String, required: true },
     title: { type: String, default: '', trim: true },
     monthOrTerm: { type: String, default: '', trim: true },
     month: { type: String, default: '', trim: true },
@@ -40,5 +39,8 @@ const schema = new mongoose.Schema(
 schema.index({ studentId: 1, month: 1 });
 schema.index({ studentId: 1, monthOrTerm: 1 });
 schema.index({ legacyId: 1 }, { unique: true, sparse: true });
+
+schema.plugin(tenantPlugin);
+schema.index({ institute: 1, invoiceNumber: 1 }, { unique: true });
 
 export default mongoose.model('Invoice', schema);

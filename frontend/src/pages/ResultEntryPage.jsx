@@ -1,3 +1,4 @@
+import { useInstitute } from '../hooks';
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -20,6 +21,7 @@ const ALL = 'all';
 const isInvalid = (value, max) => value !== '' && !(Number(value) >= 0 && Number(value) <= max);
 
 export default function ResultEntryPage({ card }) {
+  const institute = useInstitute();
   const { user } = useAuth();
   const [params] = useSearchParams();
   const title = CARD_TITLES[card];
@@ -393,7 +395,7 @@ export default function ResultEntryPage({ card }) {
                           {names.mustawa} — {currentExamMeta.label}
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500">
-                          MachadKaab Institute · {names.year} · {studentRows.length} student(s) · Max per subject: {currentExamMeta.maxMarks}
+                          {institute.name} · {names.year} · {studentRows.length} student(s) · Max per subject: {currentExamMeta.maxMarks}
                         </p>
                       </div>
 
@@ -523,7 +525,7 @@ export default function ResultEntryPage({ card }) {
                     <div className="mb-2 flex items-center justify-between border-b-2 border-slate-900 pb-2">
                       <div className="w-1/3 text-left">
                         <p className="text-sm font-extrabold uppercase leading-tight tracking-tight text-black">
-                          MACHADKAAB INSTITUTE
+                          {institute.name}
                         </p>
                         <p className="text-[10px] font-semibold uppercase text-slate-700">
                           Academic &amp; Examinations Office
@@ -532,14 +534,14 @@ export default function ResultEntryPage({ card }) {
                       <div className="flex w-1/3 justify-center">
                         <div className="flex h-12 w-20 items-center justify-center rounded-full border-2 border-slate-900 text-center">
                           <span className="text-[9px] font-extrabold uppercase leading-tight">
-                            MachadKaab
+                            {institute.code}
                             <br />
                             IMS
                           </span>
                         </div>
                       </div>
                       <div className="w-1/3 text-right" dir="rtl">
-                        <p className="text-sm font-extrabold leading-tight text-black">معهد كاب للعلوم</p>
+                        <p className="text-sm font-extrabold leading-tight text-black">{institute.arabicName}</p>
                         <p className="text-[10px] font-semibold text-slate-700">مكتب الامتحانات والنتائج</p>
                       </div>
                     </div>
@@ -600,7 +602,7 @@ export default function ResultEntryPage({ card }) {
                   <div className="border-b border-slate-100 px-5 py-4">
                     <h2 className="text-base font-bold text-blue-950">{group.heading}</h2>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      MachadKaab Institute · {title} · {names.year} · {names.mustawa}
+                      {institute.name} · {title} · {names.year} · {names.mustawa}
                     </p>
                   </div>
                   <div className="overflow-x-auto">

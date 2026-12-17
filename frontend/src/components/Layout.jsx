@@ -23,6 +23,7 @@ import {
   ChevronDown,
   ChevronRight,
   User,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -34,6 +35,10 @@ const FINANCE_NAV = [
 ];
 
 const NAV_BY_ROLE = {
+  super_admin: [
+    { to: '/institutes', label: 'Institutes', icon: Building2 },
+    { to: '/profile', label: 'My Profile', icon: UserCircle },
+  ],
   admin: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/students', label: 'Students', icon: GraduationCap },
@@ -113,7 +118,7 @@ export default function Layout() {
 
   useEffect(() => {
     let mounted = true;
-    if (user?.role === 'accountant') return undefined;
+    if (['accountant', 'super_admin'].includes(user?.role)) return undefined;
     api
       .get('/announcements')
       .then(({ data }) => {
@@ -154,8 +159,13 @@ export default function Layout() {
     }
   };
 
+  const isOwner = user?.role === 'super_admin';
+  const brand = user?.institute?.name || 'MachadKaab';
+
   const roleLabel =
-    user?.role === 'admin'
+    isOwner
+      ? 'Super Admin'
+      : user?.role === 'admin'
       ? 'Institute Admin'
       : user?.role === 'teacher'
       ? 'Teacher'
@@ -166,7 +176,9 @@ export default function Layout() {
       : 'Student';
 
   const quickAction =
-    user?.role === 'admin'
+    isOwner
+      ? { label: 'Institutes', to: '/institutes', icon: Building2 }
+      : user?.role === 'admin'
       ? { label: 'View Results', to: '/results/view', icon: TrendingUp }
       : user?.role === 'accountant'
       ? { label: 'Record Payment', to: '/finance/receipts', icon: CreditCard }
@@ -250,15 +262,15 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-3 text-left focus:outline-none group"
+            className="flex min-w-0 items-center gap-3 text-left focus:outline-none group"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow transition group-hover:bg-blue-500">
               <GraduationCap className="h-5 w-5" strokeWidth={2.2} />
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <h1 className="truncate text-[14.5px] font-extrabold tracking-tight text-white leading-tight">
-                  MACHADKAAB
+                <h1 className="truncate text-[14.5px] font-extrabold uppercase tracking-tight text-white leading-tight">
+                  {brand}
                 </h1>
                 <p className="truncate text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 leading-tight mt-0.5">
                   Institute System
@@ -356,7 +368,7 @@ export default function Layout() {
             </button>
 
             <div className="hidden md:flex items-center gap-2 text-sm min-w-0">
-              <span className="truncate font-medium text-slate-400">MachadKaab</span>
+              <span className="truncate font-medium text-slate-400">{brand}</span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
               <span className="truncate font-bold text-slate-900">{currentPageTitle}</span>
             </div>
@@ -412,7 +424,7 @@ export default function Layout() {
 
           {/* Right: Notifications, Calendar, Quick Pill, Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {user?.role !== 'accountant' && (
+            {!isOwner && user?.role !== 'accountant' && (
               <>
                 <button
                   type="button"

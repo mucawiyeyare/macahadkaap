@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const attendanceSchema = new mongoose.Schema(
   {
@@ -47,6 +48,8 @@ const attendanceSchema = new mongoose.Schema(
 
 attendanceSchema.index({ student: 1, class: 1, date: 1 }, { unique: true });
 attendanceSchema.index({ class: 1, date: 1 });
+
+attendanceSchema.plugin(tenantPlugin);
 
 const Attendance = mongoose.model('Attendance', attendanceSchema);
 export default Attendance;

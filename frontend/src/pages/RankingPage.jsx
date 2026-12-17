@@ -1,3 +1,4 @@
+import { useInstitute } from '../hooks';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { FileText, Printer } from 'lucide-react';
@@ -12,6 +13,7 @@ const EXAM_SETS = [
 const statusTone = { PASS: 'emerald', FAIL: 'rose', INCOMPLETE: 'amber' };
 
 export default function RankingPage() {
+  const institute = useInstitute();
   const [years, setYears] = useState([]);
   const [classes, setClasses] = useState([]);
   const [yearId, setYearId] = useState('');
@@ -96,7 +98,7 @@ export default function RankingPage() {
           {/* Interactive Screen View (hidden on print) */}
           <div className="card no-print overflow-hidden">
             <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-base font-bold text-slate-900">MachadKaab Institute — Result Ranking</h2>
+              <h2 className="text-base font-bold text-slate-900">{institute.name} — Result Ranking</h2>
               <p className="mt-0.5 text-xs text-slate-500">{heading}</p>
             </div>
             <div className="overflow-x-auto">
@@ -150,7 +152,7 @@ export default function RankingPage() {
             <div className="mb-2 flex items-center justify-between border-b-2 border-slate-900 pb-2">
               <div className="w-1/3 text-left">
                 <p className="text-sm font-extrabold uppercase leading-tight tracking-tight text-black">
-                  MACHADKAAB INSTITUTE
+                  {institute.name}
                 </p>
                 <p className="text-[10px] font-semibold uppercase text-slate-700">
                   Academic &amp; Examinations Office
@@ -159,14 +161,14 @@ export default function RankingPage() {
               <div className="flex w-1/3 justify-center">
                 <div className="flex h-12 w-20 items-center justify-center rounded-full border-2 border-slate-900 text-center">
                   <span className="text-[9px] font-extrabold uppercase leading-tight">
-                    MachadKaab
+                    {institute.code}
                     <br />
                     IMS
                   </span>
                 </div>
               </div>
               <div className="w-1/3 text-right" dir="rtl">
-                <p className="text-sm font-extrabold leading-tight text-black">معهد كاب للعلوم</p>
+                <p className="text-sm font-extrabold leading-tight text-black">{institute.arabicName}</p>
                 <p className="text-[10px] font-semibold text-slate-700">مكتب الامتحانات والنتائج</p>
               </div>
             </div>

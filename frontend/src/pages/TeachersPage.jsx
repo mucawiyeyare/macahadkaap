@@ -544,7 +544,7 @@ export default function TeachersPage() {
               <input
                 type="email"
                 required
-                placeholder="sheikh.ahmed@machadkaab.edu"
+                placeholder="teacher@example.com"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="input-field"

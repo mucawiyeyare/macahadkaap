@@ -313,7 +313,7 @@ export default function AnnouncementsPage() {
           {filtered.map((a) => {
             const meta = TYPE_META[a.type] || TYPE_META.general;
             const TypeIcon = meta.icon;
-            const authorName = a.createdBy?.fullName || 'MachadKaab System';
+            const authorName = a.createdBy?.fullName || 'System';
             const authorInitial = authorName.charAt(0).toUpperCase();
 
             return (

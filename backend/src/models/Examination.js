@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 import { EXAM_TYPES } from '../constants/examTypes.js';
 
 const examinationSchema = new mongoose.Schema(
@@ -88,6 +89,8 @@ examinationSchema.index(
   { type: 1, academicYear: 1, class: 1, subject: 1 },
   { unique: true }
 );
+
+examinationSchema.plugin(tenantPlugin);
 
 const Examination = mongoose.model('Examination', examinationSchema);
 export default Examination;

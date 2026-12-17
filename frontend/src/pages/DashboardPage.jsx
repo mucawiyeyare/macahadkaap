@@ -281,7 +281,7 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, [user]);
 
-  if (loading) return <LoadingSpinner label="Loading MachadKaab analytics..." />;
+  if (loading) return <LoadingSpinner label="Loading analytics..." />;
   if (!data) return null;
 
   // ===================== ADMIN DASHBOARD =====================

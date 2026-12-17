@@ -141,9 +141,10 @@ router.get(
 
     res.json({
       institute: {
-        name: 'MachadKaab Institute',
-        motto: 'Excellence in Academic & Professional Education',
-        location: 'Mogadishu, Somalia',
+        name: req.institute.name,
+        code: req.institute.code,
+        motto: req.institute.motto,
+        location: req.institute.address,
         registrarTitle: 'Academic Registrar',
         directorTitle: 'Institute Director',
       },

@@ -9,11 +9,11 @@ import Announcement from '../models/Announcement.js';
 import Certificate from '../models/Certificate.js';
 import ClassSubject from '../models/ClassSubject.js';
 import Subject from '../models/Subject.js';
+import { getTenant } from '../tenant/context.js';
 import { buildResultCards } from './cardService.js';
 import { EXAM_TYPES } from '../constants/examTypes.js';
 import { generateCertificateNumber, generateVerificationCode } from '../utils/idGenerator.js';
 
-export const INSTITUTION_NAME = 'MachadKaab Institute';
 
 /**
  * Idempotently prepare and issue an official Graduation Certificate for a graduating student.
@@ -46,7 +46,7 @@ export const issueGraduationCertificate = async ({
     promotionRecord: promotionRecord?._id || null,
     academicYear: academicYearId,
     graduatingClass: graduatingClassId,
-    institutionName: INSTITUTION_NAME,
+    institutionName: getTenant()?.institute?.name,
     graduationDate: new Date(),
     studentName: student.user?.fullName || 'Graduate',
     studentCode: student.studentId,

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const teacherAssignmentSchema = new mongoose.Schema(
   {
@@ -32,7 +33,6 @@ const teacherSchema = new mongoose.Schema(
     employeeId: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     title: {
@@ -88,6 +88,9 @@ const teacherSchema = new mongoose.Schema(
 );
 
 teacherSchema.index({ 'assignments.class': 1, 'assignments.subject': 1 });
+
+teacherSchema.plugin(tenantPlugin);
+teacherSchema.index({ institute: 1, employeeId: 1 }, { unique: true });
 
 const Teacher = mongoose.model('Teacher', teacherSchema);
 export default Teacher;

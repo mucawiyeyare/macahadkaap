@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const gradeBandSchema = new mongoose.Schema(
   {
@@ -86,6 +87,8 @@ gradingRuleSchema.methods.resolveGrade = function resolveGrade(percentage) {
   }
   return { grade: 'F', gpa: 0, remark: 'Fail' };
 };
+
+gradingRuleSchema.plugin(tenantPlugin);
 
 const GradingRule = mongoose.model('GradingRule', gradingRuleSchema);
 export default GradingRule;

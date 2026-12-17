@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const paymentSchema = new mongoose.Schema(
   {
     receiptNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     student: {
@@ -95,6 +95,9 @@ paymentSchema.pre('validate', function computePaymentStatus(next) {
 });
 
 paymentSchema.index({ student: 1, academicYear: 1 });
+
+paymentSchema.plugin(tenantPlugin);
+paymentSchema.index({ institute: 1, receiptNumber: 1 }, { unique: true });
 
 const LegacyFeeRecord = mongoose.model('LegacyFeeRecord', paymentSchema, 'payments');
 export default LegacyFeeRecord;

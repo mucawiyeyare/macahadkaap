@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { INSTITUTE_ID, PAYMENT_METHODS } from '../constants/finance.js';
+import tenantPlugin from '../tenant/plugin.js';
+import { PAYMENT_METHODS } from '../constants/finance.js';
 
 const ref = (name, required = false) => ({
   type: mongoose.Schema.Types.ObjectId,
@@ -10,12 +11,11 @@ const ref = (name, required = false) => ({
 
 const schema = new mongoose.Schema(
   {
-    instituteId: { type: String, default: INSTITUTE_ID, index: true },
     studentId: ref('Student', true),
     invoiceId: ref('Invoice', true),
     // Shared by the payments taken together on one printed receipt.
     groupNumber: { type: String, default: '' },
-    receiptNumber: { type: String, required: true, unique: true },
+    receiptNumber: { type: String, required: true },
     amount: { type: Number, required: true, min: 0.01 },
     method: { type: String, enum: PAYMENT_METHODS, default: 'EVC Plus / Zaad / Sahal' },
     paymentMethod: { type: String, enum: PAYMENT_METHODS, default: 'EVC Plus / Zaad / Sahal' },
@@ -29,5 +29,8 @@ const schema = new mongoose.Schema(
 );
 
 schema.index({ studentId: 1, paymentDate: -1 });
+
+schema.plugin(tenantPlugin);
+schema.index({ institute: 1, receiptNumber: 1 }, { unique: true });
 
 export default mongoose.model('Payment', schema, 'finance_payments');

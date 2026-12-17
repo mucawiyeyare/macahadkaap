@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const certificateSchema = new mongoose.Schema(
   {
     certificateNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     verificationCode: {
@@ -101,6 +101,9 @@ certificateSchema.statics.resolveHonors = function resolveHonors(percentage) {
   if (pct >= 70) return 'With Merit';
   return 'In Good Standing';
 };
+
+certificateSchema.plugin(tenantPlugin);
+certificateSchema.index({ institute: 1, certificateNumber: 1 }, { unique: true });
 
 const Certificate = mongoose.model('Certificate', certificateSchema);
 export default Certificate;

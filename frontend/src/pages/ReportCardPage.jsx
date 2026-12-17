@@ -346,10 +346,10 @@ function CardSheet({ card, report, showFooter }) {
         </div>
       </div>
 
-      <div className="mt-10 grid grid-cols-3 gap-8 pt-6 text-center text-xs text-slate-600">
+      <div className="mt-10 grid grid-cols-3 gap-3 sm:gap-8 pt-6 text-center text-xs text-slate-600">
         {['Mustawa Teacher', 'Academic Registrar', 'Institute Director'].map((t) => (
           <div key={t}>
-            <div className="mx-auto mb-2 w-40 border-b border-slate-400" />
+            <div className="mx-auto mb-2 w-full max-w-[10rem] border-b border-slate-400" />
             <p className="font-semibold text-slate-800">{t}</p>
           </div>
         ))}

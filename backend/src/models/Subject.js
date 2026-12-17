@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const subjectSchema = new mongoose.Schema(
   {
@@ -10,7 +11,6 @@ const subjectSchema = new mongoose.Schema(
     code: {
       type: String,
       required: [true, 'Subject code is required'],
-      unique: true,
       uppercase: true,
       trim: true,
     },
@@ -38,6 +38,9 @@ const subjectSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+subjectSchema.plugin(tenantPlugin);
+subjectSchema.index({ institute: 1, code: 1 }, { unique: true });
 
 const Subject = mongoose.model('Subject', subjectSchema);
 export default Subject;

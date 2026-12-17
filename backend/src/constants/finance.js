@@ -1,4 +1,3 @@
-export const INSTITUTE_ID = 'machadkaab';
 export const FEE_FREQUENCIES = ['monthly', 'term', 'one_time', 'exam_fee', 'annual'];
 export const PAYMENT_METHODS = [
   'EVC Plus / Zaad / Sahal',

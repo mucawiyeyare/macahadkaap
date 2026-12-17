@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 // Subject offering for one Mustawa (Class) in one Academic Year.
 // Lets subjects be configured separately per year while history stays untouched.
@@ -13,6 +14,8 @@ const classSubjectSchema = new mongoose.Schema(
 
 // Prevents duplicate subject assignments.
 classSubjectSchema.index({ academicYear: 1, class: 1, subject: 1 }, { unique: true });
+
+classSubjectSchema.plugin(tenantPlugin);
 
 const ClassSubject = mongoose.model('ClassSubject', classSubjectSchema);
 export default ClassSubject;

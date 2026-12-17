@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const announcementSchema = new mongoose.Schema(
   {
@@ -53,6 +54,8 @@ const announcementSchema = new mongoose.Schema(
 );
 
 announcementSchema.index({ targetRole: 1, targetClass: 1, targetUser: 1, createdAt: -1 });
+
+announcementSchema.plugin(tenantPlugin);
 
 const Announcement = mongoose.model('Announcement', announcementSchema);
 export default Announcement;

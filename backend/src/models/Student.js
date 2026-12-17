@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const academicHistorySchema = new mongoose.Schema(
   {
@@ -49,7 +50,6 @@ const studentSchema = new mongoose.Schema(
     studentId: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
     },
     gender: {
@@ -125,6 +125,9 @@ const studentSchema = new mongoose.Schema(
 );
 
 studentSchema.index({ currentClass: 1, currentAcademicYear: 1, status: 1 });
+
+studentSchema.plugin(tenantPlugin);
+studentSchema.index({ institute: 1, studentId: 1 }, { unique: true });
 
 const Student = mongoose.model('Student', studentSchema);
 export default Student;

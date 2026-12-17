@@ -1,3 +1,4 @@
+import { useInstitute } from '../../hooks';
 import { useState } from 'react';
 import { Printer, ArrowUpRight, ArrowDownRight, Users, Wallet, Search } from 'lucide-react';
 import { LoadingSpinner, formatCurrency, formatDate } from '../../components/UI';
@@ -28,6 +29,7 @@ const inPeriod = (date, period) => {
 };
 
 export default function FinanceReportsPage() {
+  const institute = useInstitute();
   const { data, loading } = useFinance();
   const [period, setPeriod] = useState('all');
   const [method, setMethod] = useState('');
@@ -83,7 +85,7 @@ export default function FinanceReportsPage() {
 
       {/* Print-only Header */}
       <div className="print-only mb-5 hidden border-b border-slate-200 pb-3">
-        <h2 className="text-xl font-extrabold text-slate-900">MachadKaab — Warbixinta Maaliyadda</h2>
+        <h2 className="text-xl font-extrabold text-slate-900">{institute.name} — Warbixinta Maaliyadda</h2>
         <p className="text-xs text-slate-500">
           Muddada: {PERIODS.find((p) => p.value === period)?.label}
           {method ? ` • Habka: ${method}` : ''}

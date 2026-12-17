@@ -2,6 +2,9 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import User from '../models/User.js';
+import Institute from '../models/Institute.js';
+import { runUnscoped, runWithTenant } from '../tenant/context.js';
+import { bootstrapTenancy } from '../tenant/bootstrap.js';
 import AcademicYear from '../models/AcademicYear.js';
 import ClassModel from '../models/Class.js';
 import Subject from '../models/Subject.js';
@@ -34,6 +37,7 @@ const seed = async () => {
     console.log('Clearing existing MachadKaab database collections...');
 
     await Promise.all([
+      Institute.deleteMany({}),
       User.deleteMany({}),
       AcademicYear.deleteMany({}),
       ClassModel.deleteMany({}),
@@ -57,6 +61,28 @@ const seed = async () => {
       Counter.deleteMany({}),
     ]);
 
+    process.env.SUPER_ADMIN_PASSWORD ||= 'Password123!';
+    await bootstrapTenancy();
+    const institute = await Institute.create({
+      name: 'MachadKaab Institute',
+      code: 'MK',
+      arabicName: 'معهد كاب للعلوم',
+      address: 'Mogadishu, Somalia',
+      email: 'registrar@machadkaab.edu',
+    });
+    await runWithTenant(institute, seedInstitute);
+
+    await mongoose.connection.close();
+    process.exit(0);
+  } catch (error) {
+    console.error('Seed failed:', error);
+    await mongoose.connection.close();
+    process.exit(1);
+  }
+};
+
+// Demo data for one institute.
+const seedInstitute = async () => {
     // 1. Grading & Promotion Rule
     const rule = await GradingRule.create({
       name: 'MachadKaab Standard Grading & Promotion Policy',
@@ -697,19 +723,14 @@ const seed = async () => {
     console.log('\n==================================================');
     console.log('MachadKaab Database Seeded Successfully!');
     console.log('Demo Accounts (Password for all: Password123!):');
+    console.log('  Super admin: superadmin@machadkaab.edu');
     console.log('  Admin:    admin@machadkaab.edu');
     console.log('  Teacher:  teacher@machadkaab.edu');
     console.log('  Student:  student@machadkaab.edu');
     console.log('  Graduate: maryam@machadkaab.edu (Mustawa 4 Graduate + Certificate)');
     console.log('==================================================\n');
-
-    await mongoose.connection.close();
-    process.exit(0);
-  } catch (error) {
-    console.error('Seed failed:', error);
-    await mongoose.connection.close();
-    process.exit(1);
-  }
 };
 
-seed();
+// Clearing runs across every institute.
+runUnscoped(seed);
+

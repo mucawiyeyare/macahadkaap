@@ -236,7 +236,7 @@ export default function CertificatePage() {
               <strong className="text-blue-950">{cert.graduatingClass?.name}</strong> during the{' '}
               <strong className="text-blue-950">{cert.academicYear?.name}</strong> Academic Year,
               and is hereby conferred the standing of{' '}
-              <strong className="text-blue-950">Graduate</strong> of MachadKaab Institute.
+              <strong className="text-blue-950">Graduate</strong> of {institute.name}.
             </p>
 
             {/* Achievement & Honors Box */}
@@ -278,7 +278,7 @@ export default function CertificatePage() {
                 <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full border-4 border-double border-amber-500 bg-gradient-to-br from-blue-950 to-blue-800 text-amber-300 shadow-lg ring-4 ring-blue-100">
                   <Award className="h-6 w-6" />
                   <span className="mt-0.5 text-[9px] font-extrabold uppercase tracking-widest">
-                    MachadKaab
+                    {institute.code}
                   </span>
                   <span className="text-[8px] font-bold uppercase tracking-widest text-white">
                     Graduate Seal

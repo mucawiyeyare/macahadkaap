@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const subjectBreakdownSchema = new mongoose.Schema(
   {
@@ -95,6 +96,8 @@ promotionRecordSchema.index(
   { student: 1, academicYear: 1, fromClass: 1 },
   { unique: true }
 );
+
+promotionRecordSchema.plugin(tenantPlugin);
 
 const PromotionRecord = mongoose.model('PromotionRecord', promotionRecordSchema);
 export default PromotionRecord;

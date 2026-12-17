@@ -433,8 +433,8 @@ export default function AcademicsPage() {
           {classes.map((cls) => (
             <div key={cls._id} className="card p-5">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">
                       Level {cls.level}
                     </span>

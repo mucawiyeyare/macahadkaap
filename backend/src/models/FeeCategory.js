@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { INSTITUTE_ID, FEE_FREQUENCIES } from '../constants/finance.js';
+import tenantPlugin from '../tenant/plugin.js';
+import { FEE_FREQUENCIES } from '../constants/finance.js';
 
 const ref = (name, required = false) => ({
   type: mongoose.Schema.Types.ObjectId,
@@ -10,7 +11,6 @@ const ref = (name, required = false) => ({
 
 const schema = new mongoose.Schema(
   {
-    instituteId: { type: String, default: INSTITUTE_ID, index: true },
     name: { type: String, required: true, trim: true },
     amount: { type: Number, required: true, min: 0 },
     frequency: { type: String, enum: FEE_FREQUENCIES, default: 'monthly' },
@@ -20,6 +20,8 @@ const schema = new mongoose.Schema(
   { timestamps: true }
 );
 
-schema.index({ instituteId: 1, name: 1 }, { unique: true });
+schema.index({ institute: 1, name: 1 }, { unique: true });
+
+schema.plugin(tenantPlugin);
 
 export default mongoose.model('FeeCategory', schema);

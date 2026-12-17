@@ -551,7 +551,7 @@ export default function StudentsPage() {
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="input-field"
-                placeholder="student@machadkaab.edu"
+                placeholder="student@example.com"
               />
             </div>
             {!editing && (

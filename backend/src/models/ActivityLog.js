@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import tenantPlugin from '../tenant/plugin.js';
 
 const changeItemSchema = new mongoose.Schema(
   {
@@ -60,5 +61,7 @@ const activityLogSchema = new mongoose.Schema(
 );
 
 activityLogSchema.index({ createdAt: -1 });
+
+activityLogSchema.plugin(tenantPlugin);
 
 export default mongoose.model('ActivityLog', activityLogSchema);

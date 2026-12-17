@@ -23,6 +23,10 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import classSubjectRoutes from './routes/classSubjectRoutes.js';
 import financeRoutes from './routes/financeRoutes.js';
 import { migrateLegacyFeeRecords } from './services/financeService.js';
+import instituteRoutes from './routes/instituteRoutes.js';
+import Institute from './models/Institute.js';
+import { bootstrapTenancy } from './tenant/bootstrap.js';
+import { runUnscoped, runWithTenant } from './tenant/context.js';
 import certificateRoutes from './routes/certificateRoutes.js';
 import auditLogRoutes from './routes/auditLogRoutes.js';
 
@@ -72,6 +76,7 @@ app.get('/api/health', (_req, res) => {
 
 // Mount API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/institutes', instituteRoutes);
 app.use('/api/academic-years', academicYearRoutes);
 app.use('/api/classes', classRoutes);
 app.use('/api/subjects', subjectRoutes);
@@ -99,7 +104,13 @@ const PORT = process.env.PORT || 4000;
 
 const startServer = async () => {
   await connectDB();
-  await migrateLegacyFeeRecords().catch((err) => console.error("Finance migration failed:", err.message));
+  // Stop on failure: serving with half-migrated data would hide records.
+  await bootstrapTenancy();
+  for (const institute of await runUnscoped(() => Institute.find())) {
+    await runWithTenant(institute, migrateLegacyFeeRecords).catch((err) =>
+      console.error(`Finance migration failed for ${institute.name}:`, err.message)
+    );
+  }
   app.listen(PORT, () => {
     console.log(`MachadKaab IMS API running on http://localhost:${PORT}`);
   });

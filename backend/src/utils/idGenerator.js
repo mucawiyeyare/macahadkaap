@@ -1,10 +1,13 @@
 import crypto from 'crypto';
 import { getNextSequence } from '../models/Counter.js';
+import { getTenant } from '../tenant/context.js';
+
+const prefix = () => getTenant()?.institute?.code || 'MK';
 
 export const generateStudentId = async () => {
   const year = new Date().getFullYear();
   const seq = await getNextSequence(`student_${year}`);
-  return `MK-${year}-${String(seq).padStart(4, '0')}`;
+  return `${prefix()}-${year}-${String(seq).padStart(4, '0')}`;
 };
 
 export const generateTeacherId = async () => {
@@ -22,11 +25,11 @@ export const generateReceiptNumber = async () => {
 export const generateCertificateNumber = async () => {
   const year = new Date().getFullYear();
   const seq = await getNextSequence(`certificate_${year}`);
-  return `MK-CERT-${year}-${String(seq).padStart(4, '0')}`;
+  return `${prefix()}-CERT-${year}-${String(seq).padStart(4, '0')}`;
 };
 
 export const generateVerificationCode = () => {
   const year = new Date().getFullYear();
   const token = crypto.randomBytes(3).toString('hex').toUpperCase();
-  return `MK-${year}-${token}`;
+  return `${prefix()}-${year}-${token}`;
 };

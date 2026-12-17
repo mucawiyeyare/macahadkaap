@@ -1,3 +1,4 @@
+import { useInstitute } from '../../hooks';
 import { useState, useEffect, useCallback, Children, cloneElement } from 'react';
 import { NavLink } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -207,7 +208,7 @@ export function StudentFeesHeader() {
   ];
   return (
     <div className="mb-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm no-print">
-      <div className="flex items-center gap-3.5 px-6 py-5">
+      <div className="flex items-center gap-3.5 px-4 py-5 sm:px-6">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
           <Wallet className="h-5 w-5" />
         </div>
@@ -216,13 +217,13 @@ export function StudentFeesHeader() {
           <p className="text-xs text-slate-500">Qabashada fiiga ardayda, rasiidhada, iyo dejinta qiimaha.</p>
         </div>
       </div>
-      <div className="flex gap-1 border-t border-slate-100 px-4">
+      <div className="flex gap-1 overflow-x-auto border-t border-slate-100 px-2 sm:px-4">
         {tabs.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
-              `inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+              `inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-3 text-xs sm:px-4 sm:text-sm font-semibold transition ${
                 isActive
                   ? 'border-blue-600 text-blue-700'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -246,7 +247,7 @@ export function ExpensesHeader() {
   ];
   return (
     <div className="mb-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm no-print">
-      <div className="flex items-center gap-3.5 px-6 py-5">
+      <div className="flex items-center gap-3.5 px-4 py-5 sm:px-6">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
           <TrendingDown className="h-5 w-5" />
         </div>
@@ -259,14 +260,14 @@ export function ExpensesHeader() {
           </p>
         </div>
       </div>
-      <div className="flex gap-1 border-t border-slate-100 px-4">
+      <div className="flex gap-1 overflow-x-auto border-t border-slate-100 px-2 sm:px-4">
         {tabs.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+              `inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-3 text-xs sm:px-4 sm:text-sm font-semibold transition ${
                 isActive
                   ? 'border-blue-600 text-blue-700'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -283,6 +284,7 @@ export function ExpensesHeader() {
 }
 
 export function ReceiptModal({ payment, onClose }) {
+  const institute = useInstitute();
   if (!payment) return null;
   const student = payment.studentId || {};
   const invoice = payment.invoiceId && typeof payment.invoiceId === 'object' ? payment.invoiceId : null;
@@ -334,7 +336,7 @@ export function ReceiptModal({ payment, onClose }) {
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-xl font-extrabold tracking-tight text-slate-900">MachadKaab Institute</h2>
+                <h2 className="text-xl font-extrabold tracking-tight text-slate-900">{institute.name}</h2>
                 <p className="text-xs text-slate-500">Finance &amp; Student Fees Office</p>
               </div>
             </div>

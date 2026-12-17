@@ -31,6 +31,7 @@ import ProfilePage from './pages/ProfilePage';
 import CertificatesPage from './pages/CertificatesPage';
 import CertificatePage from './pages/CertificatePage';
 import ResultEntryPage from './pages/ResultEntryPage';
+import InstitutesPage from './pages/InstitutesPage';
 
 // Accountants have no academic dashboard; they land on the finance report.
 function Home() {
@@ -66,6 +67,16 @@ export default function App() {
           >
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Home />} />
+
+            {/* Platform owner */}
+            <Route
+              path="/institutes"
+              element={
+                <ProtectedRoute roles={['super_admin']}>
+                  <InstitutesPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Admin-only Modules */}
             <Route

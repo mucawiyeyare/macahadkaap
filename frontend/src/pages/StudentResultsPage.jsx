@@ -1,3 +1,4 @@
+import { useInstitute } from '../hooks';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { Award, Percent, Sigma, FileText, Printer } from 'lucide-react';
@@ -17,6 +18,7 @@ const ordinal = (n) => {
 };
 
 export default function StudentResultsPage() {
+  const institute = useInstitute();
   const { user, profile } = useAuth();
   const [terms, setTerms] = useState(null);
   const [termKey, setTermKey] = useState('');
@@ -107,7 +109,7 @@ export default function StudentResultsPage() {
       ) : (
         <div className="print-container space-y-5">
           <div className="hidden print:block">
-            <h2 className="text-lg font-bold">MachadKaab Institute — {EXAM_SETS.find((s) => s.id === card).label}</h2>
+            <h2 className="text-lg font-bold">{institute.name} — {EXAM_SETS.find((s) => s.id === card).label}</h2>
             <p className="text-sm">
               {user?.fullName} ({profile?.studentId}) · {term?.className} · {term?.yearName}
             </p>
