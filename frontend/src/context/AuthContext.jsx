@@ -42,17 +42,6 @@ export function AuthProvider({ children }) {
     refreshMe();
   }, [refreshMe]);
 
-  // Remember this device's institute so the sign-in page can show its name and logo.
-  useEffect(() => {
-    const institute = user?.institute;
-    if (!institute?.name) return;
-    try {
-      localStorage.setItem('mk_brand', JSON.stringify({ name: institute.name, logo: institute.logo || '' }));
-    } catch {
-      // Storage full or blocked: the default branding is shown instead.
-    }
-  }, [user]);
-
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
     localStorage.setItem('mk_token', data.token);
